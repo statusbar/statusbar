@@ -9,3 +9,5 @@ tgz-output-local*/
 fuzz-output/
 .cache/
 .claude/settings.local.json
+image-output/
+atdecc-control/

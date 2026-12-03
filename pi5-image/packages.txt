@@ -1,0 +1,12 @@
+# Debian packages added to the image beside the statusbar packages, the kernel
+# and linuxptp4avb: tools for looking at a running node. One per line.
+chrony
+ethtool
+gdb
+htop
+rt-tests
+rtla
+tcpdump
+tmux
+trace-cmd
+tshark

@@ -1,0 +1,10 @@
+# Tools build-pi5-image.sh uses to take a Raspberry Pi OS image apart and put it
+# back: partition table, filesystems, loop mounts and xz. The image's own arm64
+# binaries run in a chroot, so this container must be arm64 too (natively, or
+# through qemu-user binfmt on another host).
+ARG DEBIAN_VERSION=trixie
+FROM docker.io/library/debian:${DEBIAN_VERSION}
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates dosfstools e2fsprogs fdisk mount util-linux xz-utils \
+    && rm -rf /var/lib/apt/lists/*
