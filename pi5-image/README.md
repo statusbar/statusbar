@@ -27,7 +27,10 @@ The card names itself at first boot: a card still called `raspberrypi` becomes
 number (`88:a2:9e:82:83:00` gives `statusbar-aaf-bridge-8553216`). The prefix
 follows the entity kind (`statusbar-aaf-bridge` for `am824-aaf-bridge`) or
 `--hostname-prefix`. The AVB entity takes the hostname as its entity name. A
-hostname set through cloud-init is kept.
+hostname set through cloud-init is kept. To find a card's name: any AVB
+controller lists it (it is the entity name), a Bonjour browser shows it, a
+router's DHCP client list shows it, and the console login screen on a display
+shows it with eth0's addresses.
 
 eth0 asks for an IPv4 address by DHCP and takes an IPv4 link-local one
 (169.254/16) while no DHCP server answers, as on a cable straight to a

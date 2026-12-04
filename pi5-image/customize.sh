@@ -219,6 +219,10 @@ configure_node() {
     install -m 0644 /pi5/statusbar-hostname.service "$ROOT_MNT/etc/systemd/system/"
     in_root systemctl enable statusbar-hostname.service
     install -m 0644 /pi5/network-config "$ROOT_MNT/boot/firmware/network-config"
+    # The console login screen names the card and its addresses (agetty fills
+    # in \n and \4/\6), so a display shows them without logging in.
+    mkdir -p "$ROOT_MNT/etc/issue.d"
+    install -m 0644 /pi5/statusbar.issue "$ROOT_MNT/etc/issue.d/statusbar.issue"
     if [ "$WEB_UI" = 1 ]; then
         install -m 0644 /pi5/statusbar-widget-bridge.service "$ROOT_MNT/etc/systemd/system/"
         in_root systemctl enable statusbar-widget-bridge.service
@@ -323,6 +327,7 @@ verify_node() {
     grep -qx "PREFIX=$HOSTNAME_PREFIX" "$ROOT_MNT/usr/local/sbin/statusbar-hostname" || die "statusbar-hostname does not name $HOSTNAME_PREFIX-<N>"
     [ "$(in_root systemctl is-enabled statusbar-hostname.service)" = enabled ] || die "statusbar-hostname.service is not enabled"
     cmp -s /pi5/network-config "$fw/network-config" || die "network-config on the boot partition is not the image's"
+    cmp -s /pi5/statusbar.issue "$ROOT_MNT/etc/issue.d/statusbar.issue" || die "the console login screen does not name the card"
     if [ "$WEB_UI" = 1 ]; then
         [ "$(in_root systemctl is-enabled statusbar-widget-bridge.service)" = enabled ] || die "statusbar-widget-bridge.service is not enabled"
         [ -x "$ROOT_MNT/usr/local/bin/statusbar-widget-bridge" ] || die "statusbar-widget-bridge is not installed"
