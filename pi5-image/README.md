@@ -4,7 +4,12 @@
 
 - Raspberry Pi OS Lite (arm64, Debian trixie), pinned in [`base.conf`](base.conf)
 - the realtime kernel from `rtkernel/` (default variant `6.12.90-nohzfull-rt+`),
-  with its CPU isolation arguments added to `cmdline.txt`
+  with its CPU isolation arguments added to `cmdline.txt`, and its own device
+  trees and overlays on the boot partition. The base image's Raspberry Pi
+  kernel stays installed, and its `z50-raspi-firmware` hook copies its device
+  trees over the realtime kernel's whenever it is upgraded; the image adds
+  [`zz-statusbar-rtkernel`](zz-statusbar-rtkernel), a hook that runs after it
+  and puts the realtime kernel's back. The build checks them byte for byte.
 - linuxptp4avb (ptp4l as `gptp.service`, grandmaster capable)
 - the statusbar runtime packages: core, crypto, audio, avb, avb-wireshark and
   atdecc-control (the `-dev` packages stay out)

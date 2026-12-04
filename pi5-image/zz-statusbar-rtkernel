@@ -1,0 +1,23 @@
+#!/bin/sh
+# Installed by build-pi5-image.sh as /etc/kernel/postinst.d/zz-statusbar-rtkernel
+# and /etc/initramfs/post-update.d/zz-statusbar-rtkernel. The Pi 5 boots the
+# realtime kernel @KVER@ (config.txt kernel=), which must run on its own device
+# trees and overlays. z50-raspi-firmware copies the files of whichever kernel
+# was just installed or had its initrd rebuilt onto the boot partition; this
+# hook runs after it and copies the realtime kernel's back.
+set -e
+KVER=@KVER@
+FW=/boot/firmware
+LIB=/usr/lib/linux-image-$KVER
+[ -d "$LIB" ] && [ -f "/boot/vmlinuz-$KVER" ] || exit 0
+mountpoint -q "$FW" 2> /dev/null || [ -f "$FW/config.txt" ] || exit 0
+cp "/boot/vmlinuz-$KVER" "$FW/"
+[ ! -f "/boot/initrd.img-$KVER" ] || cp "/boot/initrd.img-$KVER" "$FW/"
+dtb=$(find "$LIB" -name 'bcm2712-rpi-5-b.dtb' -print -quit)
+[ -n "$dtb" ] && cp "$(dirname "$dtb")"/bcm2712-*.dtb "$FW/"
+ovl=$(find "$LIB" -type d -name overlays -print -quit)
+if [ -n "$ovl" ]; then
+    mkdir -p "$FW/overlays"
+    cp "$ovl"/*.dtbo "$FW/overlays/"
+fi
+exit 0

@@ -135,7 +135,8 @@ stage_packages() {
 
 # The kernel package installs into /boot; the Pi 5 bootloader reads only the FAT
 # partition. As rtkernel/deploy.sh does on a running Pi: copy the kernel, its
-# initrd, the Pi 5 device trees and the overlays there, and point config.txt at them.
+# initrd, the Pi 5 device trees and the overlays there (plant_boot_files), and
+# point config.txt at them.
 install_kernel() {
     log "installing kernel $KVER"
     local deb
@@ -143,23 +144,37 @@ install_kernel() {
     in_root apt-get install -y --no-install-recommends "/$deb"
     [ -f "$ROOT_MNT/boot/vmlinuz-$KVER" ] || die "/boot/vmlinuz-$KVER missing after install"
     [ -f "$ROOT_MNT/boot/initrd.img-$KVER" ] || die "/boot/initrd.img-$KVER missing after install"
-    local fw="$ROOT_MNT/boot/firmware" lib="$ROOT_MNT/usr/lib/linux-image-$KVER" dtb ovl
-    cp "$ROOT_MNT/boot/vmlinuz-$KVER" "$ROOT_MNT/boot/initrd.img-$KVER" "$fw/"
-    dtb=$(find "$lib" -name 'bcm2712-rpi-5-b.dtb' -print -quit)
-    [ -n "$dtb" ] || die "bcm2712-rpi-5-b.dtb not found in $lib"
-    cp "$(dirname "$dtb")"/bcm2712-*.dtb "$fw/"
-    ovl=$(find "$lib" -type d -name overlays -print -quit)
-    if [ -n "$ovl" ]; then
-        mkdir -p "$fw/overlays"
-        cp "$ovl"/*.dtbo "$fw/overlays/"
-    fi
-    cat >> "$fw/config.txt" <<EOF
+    cat >> "$ROOT_MNT/boot/firmware/config.txt" <<EOF
 # >>> statusbar-rtkernel >>>
 [all]
 kernel=vmlinuz-$KVER
 initramfs initrd.img-$KVER followkernel
 # <<< statusbar-rtkernel <<<
 EOF
+}
+
+# The realtime kernel's own boot files onto the FAT partition, through the hook
+# below. It runs after every package is installed: installing packages can
+# bring in a newer Raspberry Pi kernel, whose z50-raspi-firmware hook copies
+# that kernel's device trees and overlays over these, and the realtime kernel
+# booted on another kernel's device tree (a 6.18 tree under 6.12 measured an
+# 8.5 us link delay to its gPTP neighbour, which then never synchronised).
+plant_boot_files() {
+    log "planting the boot files of $KVER"
+    install_rtkernel_hook
+    in_root /etc/kernel/postinst.d/zz-statusbar-rtkernel "$KVER"
+}
+
+# The same copy as a kernel hook on the card, ordered after z50-raspi-firmware,
+# so a later apt upgrade that installs a Raspberry Pi kernel or regenerates an
+# initrd puts the realtime kernel's files back.
+install_rtkernel_hook() {
+    local d
+    for d in etc/kernel/postinst.d etc/initramfs/post-update.d; do
+        mkdir -p "$ROOT_MNT/$d"
+        sed "s/@KVER@/$KVER/" /pi5/zz-statusbar-rtkernel > "$ROOT_MNT/$d/zz-statusbar-rtkernel"
+        chmod 0755 "$ROOT_MNT/$d/zz-statusbar-rtkernel"
+    done
 }
 
 # Append only: the base cmdline.txt carries first-boot arguments that stay.
@@ -218,12 +233,28 @@ verify() {
         [ "$(in_root systemctl is-enabled "$unit" || true)" = disabled ] || die "$unit is enabled beside the node service"
     done
     [ -f "$fw/vmlinuz-$KVER" ] && [ -f "$fw/initrd.img-$KVER" ] || die "kernel or initrd missing from the boot partition"
-    [ -f "$fw/bcm2712-rpi-5-b.dtb" ] || die "Pi 5 device tree missing from the boot partition"
+    verify_boot_files "$fw"
     grep -qx "kernel=vmlinuz-$KVER" "$fw/config.txt" || die "config.txt does not boot vmlinuz-$KVER"
     for arg in $CMDLINE_ADD; do
         grep -q -- " $arg\b" "$fw/cmdline.txt" || die "cmdline.txt lacks $arg"
     done
     [ ! -e "$ROOT_MNT/usr/sbin/policy-rc.d" ] || die "policy-rc.d left in the image"
+}
+
+# The boot partition's kernel, initrd, device trees and overlays are the
+# realtime kernel's, byte for byte.
+verify_boot_files() {
+    local fw="$1" lib="$ROOT_MNT/usr/lib/linux-image-$KVER" dir f
+    cmp -s "$ROOT_MNT/boot/vmlinuz-$KVER" "$fw/vmlinuz-$KVER" || die "vmlinuz-$KVER on the boot partition is not the kernel's"
+    cmp -s "$ROOT_MNT/boot/initrd.img-$KVER" "$fw/initrd.img-$KVER" || die "initrd.img-$KVER on the boot partition is not the kernel's"
+    dir=$(dirname "$(find "$lib" -name 'bcm2712-rpi-5-b.dtb' -print -quit)")
+    for f in "$dir"/bcm2712-*.dtb; do
+        cmp -s "$f" "$fw/$(basename "$f")" || die "$(basename "$f") on the boot partition is not $KVER's"
+    done
+    dir=$(find "$lib" -type d -name overlays -print -quit)
+    [ -z "$dir" ] || for f in "$dir"/*.dtbo; do
+        cmp -s "$f" "$fw/overlays/$(basename "$f")" || die "overlay $(basename "$f") is not $KVER's"
+    done
 }
 
 write_manifest() {
@@ -274,6 +305,7 @@ stage_packages
 install_kernel
 extend_cmdline
 install_packages
+plant_boot_files
 enable_services
 restore_identity
 tidy
