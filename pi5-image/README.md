@@ -45,6 +45,14 @@ NetworkManager defaults for eth0 in
 the connection back to netplan, which cannot say "fallback", so a netplan
 setting for it would be lost.
 
+On a network with no DHCP server and no router, eth0 stays on its link-local
+addresses and never counts as fully connected, so
+`NetworkManager-wait-online.service` gives up after its 60 seconds. A
+drop-in,
+`/etc/systemd/system/NetworkManager-wait-online.service.d/50-statusbar.conf`,
+counts that as success, so the system does not show as degraded. The AVB
+services and the web control surface do not wait for it.
+
 The web control surface, `statusbar-widget-bridge.service`, is an ATDECC
 controller on eth0 with a browser front end at `http://<hostname>.local/`:
 every entity it discovers, with its controls, selectors, matrices and gPTP

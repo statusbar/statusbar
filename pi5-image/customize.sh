@@ -221,6 +221,10 @@ configure_node() {
     install -m 0644 /pi5/network-config "$ROOT_MNT/boot/firmware/network-config"
     # The IPv4 link-local fallback and the DHCP timeout, as eth0 defaults: see the file.
     install -m 0644 /pi5/statusbar-eth0.nm.conf "$ROOT_MNT/etc/NetworkManager/conf.d/50-statusbar-eth0.conf"
+    # NetworkManager-wait-online times out where eth0 has only link-local
+    # addresses, which is no failure here: see the file.
+    mkdir -p "$ROOT_MNT/etc/systemd/system/NetworkManager-wait-online.service.d"
+    install -m 0644 /pi5/statusbar-wait-online.conf "$ROOT_MNT/etc/systemd/system/NetworkManager-wait-online.service.d/50-statusbar.conf"
     # The console login screen names the card and its addresses (agetty fills
     # in \n and \4/\6), so a display shows them without logging in.
     mkdir -p "$ROOT_MNT/etc/issue.d"
@@ -333,6 +337,7 @@ verify_node() {
     [ -L "$ROOT_MNT/etc/systemd/system/sysinit.target.wants/statusbar-hostname.service" ] || die "statusbar-hostname.service is not wanted by sysinit.target"
     cmp -s /pi5/network-config "$fw/network-config" || die "network-config on the boot partition is not the image's"
     cmp -s /pi5/statusbar-eth0.nm.conf "$ROOT_MNT/etc/NetworkManager/conf.d/50-statusbar-eth0.conf" || die "NetworkManager has no eth0 link-local fallback"
+    cmp -s /pi5/statusbar-wait-online.conf "$ROOT_MNT/etc/systemd/system/NetworkManager-wait-online.service.d/50-statusbar.conf" || die "NetworkManager-wait-online would fail on a network without DHCP"
     cmp -s /pi5/statusbar.issue "$ROOT_MNT/etc/issue.d/statusbar.issue" || die "the console login screen does not name the card"
     if [ "$WEB_UI" = 1 ]; then
         [ "$(in_root systemctl is-enabled statusbar-widget-bridge.service)" = enabled ] || die "statusbar-widget-bridge.service is not enabled"
