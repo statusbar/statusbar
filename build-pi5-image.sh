@@ -25,6 +25,9 @@
 #   --ssh-key <file>    public key(s) the user logs in with (with --user)
 #   --password <pw>     the user's password, stored hashed; password logins over
 #                       SSH are allowed only when one is given (with --user)
+#   --mac-model         with --entity am824-aaf-bridge: select the bridge's
+#                       Mac-compatible model (a static audio map on the AM824
+#                       input, so a Mac can send it audio; not strictly Milan)
 #   --no-web-ui         leave out the web control surface (statusbar-widget-bridge,
 #                       an ATDECC controller on eth0, port 80)
 #   --grow <size>       space added to the root filesystem (default 2G)
@@ -52,6 +55,7 @@ NODE_USER=""
 NODE_PASSWORD=""
 NODE_SSH_KEY_FILE=""
 WEB_UI=1
+MAC_MODEL=0
 OUTPUT="$ROOT/image-output"
 CACHE="$ROOT/.cache/pi5-image"
 TOOLS_IMAGE="localhost/statusbar-pi5-image-tools:trixie"
@@ -73,6 +77,7 @@ while [ $# -gt 0 ]; do
         --ssh-key) NODE_SSH_KEY_FILE="${2:?--ssh-key needs a file}"; shift 2 ;;
         --password) NODE_PASSWORD="${2:?--password needs a password}"; shift 2 ;;
         --no-web-ui) WEB_UI=0; shift ;;
+        --mac-model) MAC_MODEL=1; shift ;;
         --grow) GROW="${2:?--grow needs a size}"; shift 2 ;;
         --output) OUTPUT="${2:?--output needs a directory}"; shift 2 ;;
         -h | --help) usage; exit 0 ;;
@@ -90,6 +95,7 @@ fi
 # A hostname label: letters, digits and hyphens, room left for -<N> (8 digits).
 printf '%s' "$HOSTNAME_PREFIX" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$' ||
     die "--hostname-prefix $HOSTNAME_PREFIX: lower-case letters, digits and hyphens, 1-54 characters"
+[ "$MAC_MODEL" = 0 ] || [ "$ENTITY" = am824-aaf-bridge ] || die "--mac-model goes with --entity am824-aaf-bridge"
 NODE_SSH_KEY=""
 if [ -n "$NODE_USER" ]; then
     printf '%s' "$NODE_USER" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || die "--user $NODE_USER is not a valid user name"
@@ -264,6 +270,7 @@ assemble() {
         -e ENTITY="$ENTITY" \
         -e HOSTNAME_PREFIX="$HOSTNAME_PREFIX" \
         -e WEB_UI="$WEB_UI" \
+        -e MAC_MODEL="$MAC_MODEL" \
         -e NODE_USER="$NODE_USER" \
         -e NODE_PASSWORD="$NODE_PASSWORD" \
         -e NODE_SSH_KEY="$NODE_SSH_KEY" \

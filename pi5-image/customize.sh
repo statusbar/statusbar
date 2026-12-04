@@ -18,6 +18,7 @@ set -euo pipefail
 : "${BASE_NAME:?}" "${OUTPUT_NAME:?}" "${GROW:?}" "${KVER:?}" "${CMDLINE_ADD:?}" "${ENTITY:?}"
 : "${HOSTNAME_PREFIX:?}" "${WEB_UI:?}"
 NODE_USER="${NODE_USER:-}" NODE_PASSWORD="${NODE_PASSWORD:-}" NODE_SSH_KEY="${NODE_SSH_KEY:-}"
+MAC_MODEL="${MAC_MODEL:-0}"
 
 WORK=/var/tmp/pi5-image
 IMG="$WORK/$OUTPUT_NAME.img"
@@ -223,7 +224,22 @@ configure_node() {
         in_root systemctl enable statusbar-widget-bridge.service
         install -m 0644 /pi5/statusbar-web.avahi.service "$ROOT_MNT/etc/avahi/services/statusbar-web.service"
     fi
+    [ "$MAC_MODEL" = 0 ] || select_mac_model
     add_user
+}
+
+# The bridge's Mac-compatible model and its own model ID, as the comments in its
+# configuration file describe: the two settings uncommented.
+BRIDGE_TOML=/etc/statusbar-avb/am824-aaf-bridge.toml
+MAC_BLOB=/usr/local/share/statusbar-avb/entity_am824_aaf_bridge_mac.bin
+MAC_MODEL_ID=70:b3:d5:ff:fe:ed:c0:05
+select_mac_model() {
+    log "the bridge's Mac-compatible model"
+    local f="$ROOT_MNT$BRIDGE_TOML"
+    [ -f "$ROOT_MNT$MAC_BLOB" ] || die "$MAC_BLOB is not in the statusbar-avb package"
+    sed -i -e "s|^# descriptor-storage = \"$MAC_BLOB\"|descriptor-storage = \"$MAC_BLOB\"|" \
+        -e 's|^# \[entity\]$|[entity]|' \
+        -e "s|^# model_id = \"$MAC_MODEL_ID\"|model_id = \"$MAC_MODEL_ID\"|" "$f"
 }
 
 # The user goes in cloud-init's user-data on the boot partition, where Raspberry
@@ -311,6 +327,11 @@ verify_node() {
         [ "$(in_root systemctl is-enabled statusbar-widget-bridge.service)" = enabled ] || die "statusbar-widget-bridge.service is not enabled"
         [ -x "$ROOT_MNT/usr/local/bin/statusbar-widget-bridge" ] || die "statusbar-widget-bridge is not installed"
     fi
+    if [ "$MAC_MODEL" = 1 ]; then
+        grep -qx "descriptor-storage = \"$MAC_BLOB\"" "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML does not select the Mac-compatible model"
+        grep -qx "model_id = \"$MAC_MODEL_ID\"" "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML does not set the Mac-compatible model ID"
+        grep -qx '\[entity\]' "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML has no [entity] table"
+    fi
     if [ -n "$NODE_USER" ]; then
         grep -q "^  - name: $NODE_USER\$" "$fw/user-data" || die "user-data does not make $NODE_USER"
         [ "$(in_root systemctl is-enabled ssh.service)" = enabled ] || die "ssh.service is not enabled"
@@ -352,6 +373,7 @@ write_manifest() {
         echo "hostname: $HOSTNAME_PREFIX-<low 3 bytes of eth0's MAC, decimal> at first boot; the entity name follows it"
         echo "network: eth0 DHCPv4 with IPv4 link-local fallback, DHCPv6/SLAAC, IPv6 link-local; mDNS (avahi)"
         if [ "$WEB_UI" = 1 ]; then echo "web ui: statusbar-widget-bridge on eth0, http port 80"; else echo "web ui: none"; fi
+        if [ "$MAC_MODEL" = 1 ]; then echo "model: the bridge's Mac-compatible model ($MAC_BLOB, model ID $MAC_MODEL_ID)"; fi
         echo "user: ${NODE_USER:-none}${NODE_USER:+ (SSH on${NODE_SSH_KEY:+, key}${NODE_PASSWORD:+, password})}"
     } > "$WORK/manifest.txt"
 }

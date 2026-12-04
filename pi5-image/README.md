@@ -73,6 +73,7 @@ and the version of every package in the image.
 | `--user <name>` | a user made at first boot, with sudo; turns SSH on |
 | `--ssh-key <file>` | the user's public key(s) (with `--user`) |
 | `--password <pw>` | the user's password, stored hashed; allows password logins over SSH (with `--user`) |
+| `--mac-model` | with `--entity am824-aaf-bridge`: the bridge's Mac-compatible model, a static audio map on its AM824 input so a Mac can send it audio (not strictly Milan; the AAF input stays Milan) |
 | `--no-web-ui` | leave out the web control surface |
 | `--grow <size>` | space added to the root filesystem (default `2G`) |
 | `--output <dir>` | where the image goes (default `image-output/`) |
