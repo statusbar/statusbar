@@ -1,0 +1,16 @@
+[Unit]
+Description=statusbar web control surface, an ATDECC controller on eth0 (port 80)
+Documentation=file:///usr/local/share/statusbar-atdecc-control/widget-bridge-site/
+Wants=sys-subsystem-net-devices-eth0.device
+After=network.target sys-subsystem-net-devices-eth0.device
+
+[Service]
+ExecStart=/usr/local/bin/statusbar-widget-bridge eth0 --port 80 --manifest /usr/local/share/statusbar-atdecc-control/widget-bridge-site/manifest.toml
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Name the node from its Ethernet address
+Documentation=file:///usr/local/sbin/statusbar-hostname
+Wants=network-pre.target sys-subsystem-net-devices-eth0.device
+After=local-fs.target sys-subsystem-net-devices-eth0.device
+Before=network-pre.target NetworkManager.service avahi-daemon.service cloud-init-local.service statusbar-avb-node.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/statusbar-hostname
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -14,6 +14,19 @@
 #                       of a CI run, instead of building them
 #   --skip-build        build nothing: use deb-output/ and the kernel already in
 #                       rtkernel/variants/<variant>/out/
+#   --hostname-prefix <p>  the card names itself <p>-<N> at first boot, N the
+#                       low three bytes of eth0's MAC as a decimal number; the
+#                       AVB entity takes the hostname as its name (default
+#                       statusbar-aaf-bridge for am824-aaf-bridge,
+#                       statusbar-<kind> for another kind, statusbar for none)
+#   --user <name>       a user made at first boot (cloud-init user-data), with
+#                       sudo; SSH is turned on. Raspberry Pi Imager offers no
+#                       settings for a custom image, so this is how to log in
+#   --ssh-key <file>    public key(s) the user logs in with (with --user)
+#   --password <pw>     the user's password, stored hashed; password logins over
+#                       SSH are allowed only when one is given (with --user)
+#   --no-web-ui         leave out the web control surface (statusbar-widget-bridge,
+#                       an ATDECC controller on eth0, port 80)
 #   --grow <size>       space added to the root filesystem (default 2G)
 #   --output <dir>      where the image goes (default image-output/)
 #   -h, --help          this text
@@ -34,6 +47,11 @@ ENTITY="tone-generator"
 DEBS_DIR=""
 SKIP_BUILD=0
 GROW="2G"
+HOSTNAME_PREFIX=""
+NODE_USER=""
+NODE_PASSWORD=""
+NODE_SSH_KEY_FILE=""
+WEB_UI=1
 OUTPUT="$ROOT/image-output"
 CACHE="$ROOT/.cache/pi5-image"
 TOOLS_IMAGE="localhost/statusbar-pi5-image-tools:trixie"
@@ -50,12 +68,40 @@ while [ $# -gt 0 ]; do
         --entity) ENTITY="${2:?--entity needs a kind}"; shift 2 ;;
         --debs) DEBS_DIR="${2:?--debs needs a directory}"; shift 2 ;;
         --skip-build) SKIP_BUILD=1; shift ;;
+        --hostname-prefix) HOSTNAME_PREFIX="${2:?--hostname-prefix needs a prefix}"; shift 2 ;;
+        --user) NODE_USER="${2:?--user needs a name}"; shift 2 ;;
+        --ssh-key) NODE_SSH_KEY_FILE="${2:?--ssh-key needs a file}"; shift 2 ;;
+        --password) NODE_PASSWORD="${2:?--password needs a password}"; shift 2 ;;
+        --no-web-ui) WEB_UI=0; shift ;;
         --grow) GROW="${2:?--grow needs a size}"; shift 2 ;;
         --output) OUTPUT="${2:?--output needs a directory}"; shift 2 ;;
         -h | --help) usage; exit 0 ;;
         *) die "unknown option $1 (see --help)" ;;
     esac
 done
+
+if [ -z "$HOSTNAME_PREFIX" ]; then
+    case "$ENTITY" in
+        am824-aaf-bridge) HOSTNAME_PREFIX="statusbar-aaf-bridge" ;;
+        none) HOSTNAME_PREFIX="statusbar" ;;
+        *) HOSTNAME_PREFIX="statusbar-$ENTITY" ;;
+    esac
+fi
+# A hostname label: letters, digits and hyphens, room left for -<N> (8 digits).
+printf '%s' "$HOSTNAME_PREFIX" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$' ||
+    die "--hostname-prefix $HOSTNAME_PREFIX: lower-case letters, digits and hyphens, 1-54 characters"
+NODE_SSH_KEY=""
+if [ -n "$NODE_USER" ]; then
+    printf '%s' "$NODE_USER" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || die "--user $NODE_USER is not a valid user name"
+    if [ -n "$NODE_SSH_KEY_FILE" ]; then
+        [ -r "$NODE_SSH_KEY_FILE" ] || die "--ssh-key $NODE_SSH_KEY_FILE cannot be read"
+        NODE_SSH_KEY=$(grep -E '^(ssh-|ecdsa-|sk-)' "$NODE_SSH_KEY_FILE" || true)
+        [ -n "$NODE_SSH_KEY" ] || die "--ssh-key $NODE_SSH_KEY_FILE holds no public key"
+    fi
+    [ -n "$NODE_SSH_KEY" ] || [ -n "$NODE_PASSWORD" ] || die "--user needs --ssh-key or --password to log in with"
+elif [ -n "$NODE_SSH_KEY_FILE" ] || [ -n "$NODE_PASSWORD" ]; then
+    die "--ssh-key and --password go with --user"
+fi
 
 case "$(uname -s)" in
     Darwin) CONTAINER_CONNECTION="${CONTAINER_CONNECTION-podman-machine-default-root}" ;;
@@ -205,7 +251,7 @@ assemble() {
     out_name="statusbar-pi5-$suite-$(date -u +%Y%m%d%H%M)"
     log "tools container"
     root_podman build -q -t "$TOOLS_IMAGE" "$HERE" > /dev/null
-    log "assembling $out_name (kernel $kver, base $BASE_NAME, entity $ENTITY)"
+    log "assembling $out_name (kernel $kver, base $BASE_NAME, entity $ENTITY, hostname $HOSTNAME_PREFIX-<N>, user ${NODE_USER:-none})"
     root_podman run --rm --privileged \
         -v "$HERE:/pi5:ro" \
         -v "$CACHE:/base:ro" \
@@ -216,6 +262,11 @@ assemble() {
         -e GROW="$GROW" \
         -e KVER="$kver" \
         -e ENTITY="$ENTITY" \
+        -e HOSTNAME_PREFIX="$HOSTNAME_PREFIX" \
+        -e WEB_UI="$WEB_UI" \
+        -e NODE_USER="$NODE_USER" \
+        -e NODE_PASSWORD="$NODE_PASSWORD" \
+        -e NODE_SSH_KEY="$NODE_SSH_KEY" \
         -e CMDLINE_ADD="$(cmdline_additions)" \
         "$TOOLS_IMAGE" bash /pi5/customize.sh
     log "image: $OUTPUT/$out_name.img.xz"

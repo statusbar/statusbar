@@ -22,6 +22,27 @@ At first boot `gptp.service` starts, and so does the AVB entity chosen with
 derived from the card's MAC address, so every card is a distinct entity without
 further setup.
 
+The card names itself at first boot: a card still called `raspberrypi` becomes
+`<prefix>-<N>`, N being the low three bytes of eth0's MAC address as a decimal
+number (`88:a2:9e:82:83:00` gives `statusbar-aaf-bridge-8553216`). The prefix
+follows the entity kind (`statusbar-aaf-bridge` for `am824-aaf-bridge`) or
+`--hostname-prefix`. The AVB entity takes the hostname as its entity name. A
+hostname set through cloud-init is kept.
+
+eth0 asks for an IPv4 address by DHCP and takes an IPv4 link-local one
+(169.254/16) while no DHCP server answers, as on a cable straight to a
+computer; IPv6 comes by router advertisement or DHCPv6, beside its link-local
+address. avahi publishes `<hostname>.local`, the web control surface
+(`_http._tcp`) and, on an image with a user, SSH (`_ssh._tcp`). The netplan
+configuration is `network-config` on the boot partition, which cloud-init
+applies at first boot; edit it there before then to change it (Wi-Fi goes
+under `wifis:`).
+
+The web control surface, `statusbar-widget-bridge.service`, is an ATDECC
+controller on eth0 with a browser front end at `http://<hostname>.local/`:
+every entity it discovers, with its controls, selectors, matrices and gPTP
+state.
+
 On a running card, `statusbar-avb-entity list` shows the kinds installed and
 `sudo statusbar-avb-entity set <kind>` switches to another one. Editing
 `/etc/statusbar-avb/node.conf` and restarting `statusbar-avb-node.service` does
@@ -48,6 +69,11 @@ and the version of every package in the image.
 | `--entity <kind>` | the AVB entity the card runs: a kind from `statusbar-avb-entity list`, or `none` (default `tone-generator`) |
 | `--debs <dir>` | take the statusbar packages from `<dir>` (for example a CI run's) instead of building them |
 | `--skip-build` | build nothing; use `deb-output/` and the kernel already in `rtkernel/variants/<variant>/out/` |
+| `--hostname-prefix <p>` | the card names itself `<p>-<N>` (default from the entity kind) |
+| `--user <name>` | a user made at first boot, with sudo; turns SSH on |
+| `--ssh-key <file>` | the user's public key(s) (with `--user`) |
+| `--password <pw>` | the user's password, stored hashed; allows password logins over SSH (with `--user`) |
+| `--no-web-ui` | leave out the web control surface |
 | `--grow <size>` | space added to the root filesystem (default `2G`) |
 | `--output <dir>` | where the image goes (default `image-output/`) |
 
@@ -60,10 +86,13 @@ and through qemu-user binfmt on any other.
 
 ## Write a card
 
-With Raspberry Pi Imager: choose "Use custom", pick the `.img.xz`, and set the
-user, hostname, SSH key and Wi-Fi in its settings. Imager writes those into
-the image's cloud-init files, and they apply at first boot. The image itself
-holds no user, password or key.
+With Raspberry Pi Imager: choose "Use custom" and pick the `.img.xz`. Imager
+offers no settings (user, Wi-Fi) for a custom image, so an image meant to be
+logged into is built with `--user` and `--ssh-key` (or `--password`): the user
+goes into cloud-init's `user-data` on the boot partition and is made at first
+boot. Without them the image holds no user, password or key, and SSH is off.
+`user-data` and `network-config` on the boot partition can also be edited by
+hand before the first boot.
 
 Or with `dd` (check the device name first):
 

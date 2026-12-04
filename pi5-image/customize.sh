@@ -10,10 +10,14 @@
 #
 # Environment: BASE_NAME, OUTPUT_NAME, GROW, KVER, CMDLINE_ADD (kernel
 # arguments appended to the base cmdline.txt), ENTITY (the entity kind the card
-# runs, or none).
+# runs, or none), HOSTNAME_PREFIX (the card names itself <prefix>-<N>), WEB_UI
+# (1: run the web control surface), and NODE_USER, NODE_PASSWORD, NODE_SSH_KEY
+# (a user made at first boot; empty for none).
 set -euo pipefail
 
 : "${BASE_NAME:?}" "${OUTPUT_NAME:?}" "${GROW:?}" "${KVER:?}" "${CMDLINE_ADD:?}" "${ENTITY:?}"
+: "${HOSTNAME_PREFIX:?}" "${WEB_UI:?}"
+NODE_USER="${NODE_USER:-}" NODE_PASSWORD="${NODE_PASSWORD:-}" NODE_SSH_KEY="${NODE_SSH_KEY:-}"
 
 WORK=/var/tmp/pi5-image
 IMG="$WORK/$OUTPUT_NAME.img"
@@ -205,6 +209,61 @@ enable_services() {
     in_root statusbar-avb-entity set "$ENTITY"
 }
 
+# How the card names itself, its network, the web control surface and, when
+# the build was given one, a user who can log in.
+configure_node() {
+    log "naming ($HOSTNAME_PREFIX-<eth0 MAC>), network, web control surface"
+    sed "s/@PREFIX@/$HOSTNAME_PREFIX/" /pi5/statusbar-hostname > "$ROOT_MNT/usr/local/sbin/statusbar-hostname"
+    chmod 0755 "$ROOT_MNT/usr/local/sbin/statusbar-hostname"
+    install -m 0644 /pi5/statusbar-hostname.service "$ROOT_MNT/etc/systemd/system/"
+    in_root systemctl enable statusbar-hostname.service
+    install -m 0644 /pi5/network-config "$ROOT_MNT/boot/firmware/network-config"
+    if [ "$WEB_UI" = 1 ]; then
+        install -m 0644 /pi5/statusbar-widget-bridge.service "$ROOT_MNT/etc/systemd/system/"
+        in_root systemctl enable statusbar-widget-bridge.service
+        install -m 0644 /pi5/statusbar-web.avahi.service "$ROOT_MNT/etc/avahi/services/statusbar-web.service"
+    fi
+    add_user
+}
+
+# The user goes in cloud-init's user-data on the boot partition, where Raspberry
+# Pi Imager would put it, and is made at first boot. Only groups the image has.
+add_user() {
+    [ -n "$NODE_USER" ] || return 0
+    log "user $NODE_USER (cloud-init user-data), SSH on"
+    local hash="" groups="" g key
+    if [ -n "$NODE_PASSWORD" ]; then
+        hash=$(printf '%s' "$NODE_PASSWORD" | in_root openssl passwd -6 -stdin)
+    fi
+    for g in adm dialout cdrom sudo audio video plugdev games users input render netdev spi i2c gpio; do
+        grep -q "^$g:" "$ROOT_MNT/etc/group" && groups="$groups${groups:+, }$g"
+    done
+    {
+        echo "#cloud-config"
+        echo "# Written by build-pi5-image.sh: the user made at first boot."
+        echo "users:"
+        echo "  - name: $NODE_USER"
+        echo "    groups: [$groups]"
+        echo "    shell: /bin/bash"
+        echo '    sudo: "ALL=(ALL) NOPASSWD:ALL"'
+        if [ -n "$hash" ]; then
+            echo "    lock_passwd: false"
+            echo "    passwd: \"$hash\""
+        else
+            echo "    lock_passwd: true"
+        fi
+        if [ -n "$NODE_SSH_KEY" ]; then
+            echo "    ssh_authorized_keys:"
+            printf '%s\n' "$NODE_SSH_KEY" | while IFS= read -r key; do
+                [ -n "$key" ] && echo "      - \"$key\""
+            done
+        fi
+        if [ -n "$hash" ]; then echo "ssh_pwauth: true"; else echo "ssh_pwauth: false"; fi
+    } > "$ROOT_MNT/boot/firmware/user-data"
+    in_root systemctl enable ssh.service
+    install -m 0644 /pi5/ssh.avahi.service "$ROOT_MNT/etc/avahi/services/ssh.service"
+}
+
 tidy() {
     rm -f "$ROOT_MNT/usr/sbin/policy-rc.d"
     rm -rf "$ROOT_MNT/tmp/pi5-debs"
@@ -239,6 +298,23 @@ verify() {
         grep -q -- " $arg\b" "$fw/cmdline.txt" || die "cmdline.txt lacks $arg"
     done
     [ ! -e "$ROOT_MNT/usr/sbin/policy-rc.d" ] || die "policy-rc.d left in the image"
+    verify_node
+}
+
+# What configure_node set up is there and enabled.
+verify_node() {
+    local fw="$ROOT_MNT/boot/firmware"
+    grep -qx "PREFIX=$HOSTNAME_PREFIX" "$ROOT_MNT/usr/local/sbin/statusbar-hostname" || die "statusbar-hostname does not name $HOSTNAME_PREFIX-<N>"
+    [ "$(in_root systemctl is-enabled statusbar-hostname.service)" = enabled ] || die "statusbar-hostname.service is not enabled"
+    cmp -s /pi5/network-config "$fw/network-config" || die "network-config on the boot partition is not the image's"
+    if [ "$WEB_UI" = 1 ]; then
+        [ "$(in_root systemctl is-enabled statusbar-widget-bridge.service)" = enabled ] || die "statusbar-widget-bridge.service is not enabled"
+        [ -x "$ROOT_MNT/usr/local/bin/statusbar-widget-bridge" ] || die "statusbar-widget-bridge is not installed"
+    fi
+    if [ -n "$NODE_USER" ]; then
+        grep -q "^  - name: $NODE_USER\$" "$fw/user-data" || die "user-data does not make $NODE_USER"
+        [ "$(in_root systemctl is-enabled ssh.service)" = enabled ] || die "ssh.service is not enabled"
+    fi
 }
 
 # The boot partition's kernel, initrd, device trees and overlays are the
@@ -273,6 +349,10 @@ write_manifest() {
             $(grep -vE '^[[:space:]]*(#|$)' /pi5/packages.txt)
         echo
         echo "entity: $ENTITY (statusbar-avb-node.service; change with statusbar-avb-entity set <kind>)"
+        echo "hostname: $HOSTNAME_PREFIX-<low 3 bytes of eth0's MAC, decimal> at first boot; the entity name follows it"
+        echo "network: eth0 DHCPv4 with IPv4 link-local fallback, DHCPv6/SLAAC, IPv6 link-local; mDNS (avahi)"
+        if [ "$WEB_UI" = 1 ]; then echo "web ui: statusbar-widget-bridge on eth0, http port 80"; else echo "web ui: none"; fi
+        echo "user: ${NODE_USER:-none}${NODE_USER:+ (SSH on${NODE_SSH_KEY:+, key}${NODE_PASSWORD:+, password})}"
     } > "$WORK/manifest.txt"
 }
 
@@ -307,6 +387,7 @@ extend_cmdline
 install_packages
 plant_boot_files
 enable_services
+configure_node
 restore_identity
 tidy
 return_resolver

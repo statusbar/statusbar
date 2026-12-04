@@ -1,0 +1,11 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- The web control surface (statusbar-widget-bridge.service), installed by build-pi5-image.sh. -->
+<service-group>
+  <name replace-wildcards="yes">%h web control</name>
+  <service>
+    <type>_http._tcp</type>
+    <port>80</port>
+    <txt-record>path=/</txt-record>
+  </service>
+</service-group>

@@ -1,0 +1,20 @@
+# Written by build-pi5-image.sh. cloud-init hands this netplan configuration to
+# NetworkManager at first boot (and only then): eth0 takes an IPv4 address by
+# DHCP and falls back to an IPv4 link-local one (169.254/16) while no DHCP
+# server answers, as on a cable straight to a computer; IPv6 by router
+# advertisement and DHCPv6, with its link-local address always. avahi publishes
+# the host as <hostname>.local on both. Edit before first boot to change it
+# (Wi-Fi goes under "wifis:"; see https://netplan.io/reference).
+network:
+  version: 2
+  ethernets:
+    eth0:
+      renderer: NetworkManager
+      dhcp4: true
+      dhcp6: true
+      link-local: [ipv6]
+      optional: true
+      networkmanager:
+        passthrough:
+          ipv4.link-local: "fallback"
+          ipv4.dhcp-timeout: "2147483647"
