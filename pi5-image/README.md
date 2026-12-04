@@ -39,7 +39,11 @@ address. avahi publishes `<hostname>.local`, the web control surface
 (`_http._tcp`) and, on an image with a user, SSH (`_ssh._tcp`). The netplan
 configuration is `network-config` on the boot partition, which cloud-init
 applies at first boot; edit it there before then to change it (Wi-Fi goes
-under `wifis:`).
+under `wifis:`). The link-local fallback and the endless DHCP wait are
+NetworkManager defaults for eth0 in
+`/etc/NetworkManager/conf.d/50-statusbar-eth0.conf`: NetworkManager saves
+the connection back to netplan, which cannot say "fallback", so a netplan
+setting for it would be lost.
 
 The web control surface, `statusbar-widget-bridge.service`, is an ATDECC
 controller on eth0 with a browser front end at `http://<hostname>.local/`:
