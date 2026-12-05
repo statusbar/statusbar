@@ -24,6 +24,15 @@
 # it for one commit. Running install-hooks.sh again without the option takes
 # the step back out.
 #
+# It also installs a commit-msg hook that runs a private commit check when
+# the machine has one, at ~/.config/statusbar/check-commits.sh (or wherever
+# STATUSBAR_COMMIT_CHECK names). The check refuses a commit whose author is
+# not ours, whose message carries a co-author or session trailer or a line
+# over 72 characters, or whose message or added lines name something that
+# must stay out of the public mirrors. It lists those terms, so it is kept
+# out of this repo; CI runs the same check on every branch. Without it the
+# hook lets the commit through.
+#
 # Re-run after cloning or after `git submodule update --init`.
 
 set -e
@@ -55,6 +64,20 @@ if [ -f "$FUNCTIONAL" ] && ! sh "$FUNCTIONAL"; then
     exit 1
 fi
 EOF
+}
+
+write_commit_msg_hook() {
+    hooks_dir=$1
+    mkdir -p "$hooks_dir"
+    cat > "$hooks_dir/commit-msg" <<'EOF'
+#! /bin/sh
+# Installed by install-hooks.sh — edit there, not here.
+# Runs the private commit check when this machine has one; see install-hooks.sh.
+CHECK="${STATUSBAR_COMMIT_CHECK:-$HOME/.config/statusbar/check-commits.sh}"
+[ -f "$CHECK" ] || exit 0
+exec sh "$CHECK" --commit-msg "$1"
+EOF
+    chmod +x "$hooks_dir/commit-msg"
 }
 
 write_hook() {
@@ -97,7 +120,8 @@ EOF
 # The umbrella repo itself.
 hooks_dir=$(git rev-parse --path-format=absolute --git-path hooks)
 write_hook "$hooks_dir"
-echo "installed pre-commit hook: . -> $hooks_dir"
+write_commit_msg_hook "$hooks_dir"
+echo "installed pre-commit and commit-msg hooks: . -> $hooks_dir"
 
 # Every initialized submodule. --git-path resolves the .git-file indirection
 # into .git/modules/<name>/hooks.
@@ -109,5 +133,6 @@ git config --file .gitmodules --get-regexp '^submodule\..*\.path$' \
     fi
     hooks_dir=$(git -C "$sm" rev-parse --path-format=absolute --git-path hooks)
     write_hook "$hooks_dir"
-    echo "installed pre-commit hook: $sm -> $hooks_dir"
+    write_commit_msg_hook "$hooks_dir"
+    echo "installed pre-commit and commit-msg hooks: $sm -> $hooks_dir"
 done
