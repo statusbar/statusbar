@@ -1,10 +1,30 @@
 # statusbar
 
-Open-source C++23 building blocks for **time-synchronised, real-time audio
-networking** — and the embedded platform tooling to run it.
+C++23 libraries and tools for audio over a network with shared time:
 
-This is an umbrella index for my public repositories on Codeberg. Everything
-below lives under [**codeberg.org/statusbar**](https://codeberg.org/statusbar).
+- IEEE 1722 audio and clock streams (AAF, AM824, CRF);
+- IEEE 1722.1 discovery, control and connections, with the Milan profile;
+- IEEE 802.1AS time;
+- IEEE 802.1Q stream reservation (MSRP, MVRP).
+
+This repository pins the libraries (core, crypto, audio, avb) and the platform
+pieces (rtkernel, linuxptp4avb, zephyr) as submodules, and builds the
+libraries as one CMake project. You get the libraries and their tests,
+command-line entities and controllers, .deb, .rpm and .tar.gz packages, and an
+SD-card image that boots a Raspberry Pi 5 into a working AVB node.
+
+- Build and test: `git clone --recursive https://codeberg.org/statusbar/statusbar.git`,
+  then `./local-build.sh` (Clang and libc++; `./local-build-gcc.sh` for GCC
+  and libstdc++).
+- Packages: `./container-build.sh`.
+- Raspberry Pi 5 image: `./build-pi5-image.sh`.
+
+Read next: [Building](#building), [pi5-image/README.md](pi5-image/README.md),
+the release notes in [docs/releases/](docs/releases/), and each submodule's
+README.
+
+Everything here also lives under
+[**codeberg.org/statusbar**](https://codeberg.org/statusbar).
 
 — Jeff Koftinoff · California · <https://avb.statusbar.com/>
 
@@ -14,8 +34,9 @@ below lives under [**codeberg.org/statusbar**](https://codeberg.org/statusbar).
 
 Start here. This umbrella is the entry point — it pulls in every library and
 tool as a submodule and builds them as one project. Clang with libc++ is the
-required toolchain; `local-build.sh` applies it automatically (see
-[Prerequisites](#prerequisites) to install it).
+default toolchain, and `local-build.sh` applies it automatically; GCC with
+libstdc++ builds too (`./local-build-gcc.sh`). See
+[Prerequisites](#prerequisites) to install them.
 
 ```sh
 # Clone everything (libraries + platform tooling are git submodules)
@@ -60,8 +81,9 @@ implementation.
 | --- | --- | --- |
 | [**avb**](https://codeberg.org/statusbar/avb) | C++23 | AVB/TSN protocol family — the flagship project (see below). |
 | [**audio**](https://codeberg.org/statusbar/audio) | C++23 | Audio toolkit: DSP primitives, real-time data-flow engine, low-latency cross-platform audio I/O, SMPTE timecode, MIDI, and Open Sound Control. |
-| [**crypto**](https://codeberg.org/statusbar/crypto) | C++23 | Cryptography toolkit: AES (block, CBC, GCM-SIV, SIV, CMAC), SHA-2, POLYVAL, HKDF/KDF2, Curve25519 (X25519/Ed25519), NIST P-256 (ECDH/ECDSA), ECIES, and PKCS#8 — hardware-accelerated (ARMv8 Crypto Extensions; AES-NI/PCLMUL/SHA-NI on x86-64) with portable software fallbacks. |
-| [**core**](https://codeberg.org/statusbar/core) | C++23 | Foundational utilities: error handling, zero-copy buffers, IEEE and networking primitives, state machines, inter-thread communication, real-time scheduling, and terminal UI. |
+| [**crypto**](https://codeberg.org/statusbar/crypto) | C++23 | Cryptography toolkit: AES (block, CBC, GCM, GCM-SIV, SIV, CMAC), SHA-2, POLYVAL, HKDF/KDF2, Curve25519 (X25519/Ed25519), NIST P-256 (ECDH/ECDSA), ECIES, HPKE and PKCS#8, using ARMv8 or x86-64 crypto instructions when the CPU has them and portable constant-time code otherwise. Everything in it is classical cryptography; none of it is post-quantum. |
+| [**core**](https://codeberg.org/statusbar/core) | C++23 | Foundational utilities: error handling, zero-copy buffers, IEEE and networking primitives, raw Ethernet and a reactor, typed clocks and real-time timers, state machines, inter-thread communication, logging, an HTTP/WebSocket server, and terminal UI. |
+| [**atdecc-control**](https://codeberg.org/statusbar/atdecc-control) | C++23 | An IEEE 1722.1 controller with a web UI (`statusbar-widget-bridge`) and device proxies. It is its own repository, cloned beside the submodules rather than pinned as one; `build-pi5-image.sh` clones it when it is missing. |
 
 ## Platform & tooling
 
@@ -70,9 +92,9 @@ microcontrollers.
 
 | Repository | Language | What it is |
 | --- | --- | --- |
-| [**rtkernel**](https://codeberg.org/statusbar/rtkernel) | Shell | Scripts to configure and build a Linux kernel for Debian trixie on the Raspberry Pi 5, tuned for real-time operation and isolated CPU cores. |
-| [**linuxptp4avb**](https://codeberg.org/statusbar/linuxptp4avb) | Shell | LinuxPTP (`ptp4l`) configuration for the Raspberry Pi 5 to support gPTP (IEEE 802.1AS) with an external grandmaster synced to GPS TAI time. |
-| [**zephyr**](https://codeberg.org/statusbar/zephyr) | Shell | Zephyr RTOS test applications for the statusbar libraries. |
+| [**rtkernel**](https://codeberg.org/statusbar/rtkernel) | Shell | Scripts that build a real-time (PREEMPT_RT) Linux kernel for the Raspberry Pi 5 as Debian packages, with isolated CPU cores. |
+| [**linuxptp4avb**](https://codeberg.org/statusbar/linuxptp4avb) | Shell | A Debian package that runs `ptp4l` as an IEEE 802.1AS (gPTP) port for AVB. Its profile follows any better grandmaster and serves time, at a low priority, when there is none. |
+| [**zephyr**](https://codeberg.org/statusbar/zephyr) | C++, CMake | Zephyr RTOS example applications for the statusbar libraries, including a minimal AVB entity with one talker and one listener. |
 
 ---
 
@@ -83,14 +105,16 @@ of the AVB/TSN (Audio Video Bridging / Time-Sensitive Networking) protocol
 family:
 
 - **IEEE 1722** — AVTP audio transport
-- **IEEE 1722.1** — ATDECC device discovery, control, and connection management
+- **IEEE 1722.1** — ATDECC device discovery, control, and connection management,
+  with the Milan v1.3 profile beside the base standard
 - **IEEE 802.1AS** — gPTP time synchronisation
 - **IEEE 802.1Q** — MSRP/MVRP stream reservation
 
 It ships protocol modules (`avtp`, `atdecc`, `gptp`, `srp`, and the integrated
 `nanoavb` entity stack) plus a broad set of command-line tools: ATDECC
 controllers and monitors, a Linux gPTP slave and NTP-SHM bridge, AVTP
-capture/replay/decode utilities, and turn-key AVB audio entities. It also
+capture/replay/decode utilities, and turn-key AVB audio entities (audio I/O,
+a tone generator, and an AM824 <-> AAF bridge). It also
 includes AVB/TSN-adjacent networking and measurement tooling — `udptun`
 (gPTP-timestamped UDP framework), `owlm` (one-way latency measurement), a
 `stun` client/server (RFC 8489), and `netdump` (AVB/AVTP-aware packet capture).
@@ -131,6 +155,9 @@ compiler up automatically.
 - **macOS:** Homebrew LLVM (`brew install llvm`) for Clang + libc++, plus
   `brew install cmake ninja`. Linux-only components (AF_XDP, BPF) are compiled
   out automatically.
+- **GCC:** `./local-build-gcc.sh` (or `STATUSBAR_TOOLCHAIN=gcc`) builds with
+  GCC and libstdc++. That toolchain builds C++26 and needs GCC 15 or newer;
+  with GCC 14, add `-DSTATUSBAR_CXX_STANDARD=23`.
 - **Debian/Ubuntu (incl. Raspberry Pi 5):** the stock LLVM toolchain and dev
   libraries:
   ```sh
@@ -239,8 +266,9 @@ cmake --build build --target fuzz-smoke   # run each fuzzer once with a seed (qu
 cmake --build build --target fuzz-all     # campaign: ~30s per fuzzer, corpus under build/fuzz/
 ```
 
-For reproducible, containerized campaigns (Debian + libc++, the packages that
-define fuzzers are `crypto` and `avb`), use the wrapper instead — see
+Fuzzers are defined in `core`, `crypto`, `audio` and `avb`. For reproducible,
+containerized campaigns (Debian + libc++; the wrapper covers `core`, `crypto`
+and `avb`), use the wrapper instead — see
 [Debian packages](#debian-packages) below:
 
 ```sh
@@ -255,7 +283,11 @@ setup — just select a preset:
 - **`default`** — aggregate build with the pinned clang/libc++ toolchain
   (`RelWithDebInfo`, `compile_commands.json` on). Use this for day-to-day work.
 - **`dev`** — same, plus `-Werror` (the strict CI build).
-- **`asan`** — AddressSanitizer build in `build-asan/`.
+- **`gcc`**, **`gcc-dev`** — the same two with GCC and libstdc++.
+- **`asan`**, **`ubsan`**, **`tsan`** — the sanitizer builds, each in its own
+  directory.
+
+Every preset has a `<name>-functional` test preset for the functional tests.
 
 IDEs that read `CMakePresets.json` natively: **CLion** (2021.1+),
 **Visual Studio** (2019 16.10+ / 2022), **VS Code** with the CMake Tools
@@ -280,7 +312,7 @@ Reproducible `.deb` builds for each library run in a Debian container (needs
 ./container-build.sh             # build every package's .deb into deb-output/
 ./container-build.sh avb         # build avb and its dependencies only
 ./container-build-cross.sh       # cross-compile arm64 .debs (no qemu, no tests)
-./container-fuzz.sh              # run the libFuzzer campaigns (crypto, avb)
+./container-fuzz.sh              # run the libFuzzer campaigns (core, crypto, avb)
 ```
 
 On a Debian- or Fedora/RHEL-based machine the same packages can be built
@@ -301,7 +333,18 @@ DEB-only extension) is skipped by the rpm build.
 ./local-build-rpms.sh                     # Fedora/RHEL: build every package's .rpm natively
 ./local-build-debs.sh avb                 # avb and its dependencies only
 STATUSBAR_TOOLCHAIN=gcc ./local-build-debs.sh   # gcc/libstdc++ instead of clang/libc++
+./local-build-tgz.sh                      # .tar.gz archives, no package tooling (macOS too)
 ```
+
+### Raspberry Pi 5 image
+
+`./build-pi5-image.sh` builds an SD-card image that boots a Raspberry Pi 5
+into a working AVB node: Raspberry Pi OS Lite with the realtime kernel from
+`rtkernel/`, `ptp4l` from `linuxptp4avb/`, the statusbar runtime packages
+(atdecc-control's among them, so the web UI is served on port 80) and one AVB
+entity chosen with `--entity`. It runs in a container and needs `podman`.
+[pi5-image/README.md](pi5-image/README.md) has the options, what the image
+does at first boot, and how to reach it.
 
 ### Formatting
 
@@ -309,3 +352,11 @@ STATUSBAR_TOOLCHAIN=gcc ./local-build-debs.sh   # gcc/libstdc++ instead of clang
 ./reformat.sh                    # format all packages in place
 ./reformat.sh --check           # CI mode: non-zero exit if anything would change
 ```
+
+## Documentation
+
+- Each submodule's README opens with what it is, how to build it and where to
+  read next; its `docs/` folder has a page per module or tool.
+- [docs/releases/](docs/releases/) has the release notes for every release,
+  for the whole stack. They live only here.
+- [docs/history/](docs/history/) keeps finished reports for the record.
