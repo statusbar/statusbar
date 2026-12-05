@@ -12,7 +12,9 @@
   and puts the realtime kernel's back. The build checks them byte for byte.
 - linuxptp4avb (ptp4l as `gptp.service`, grandmaster capable)
 - the statusbar runtime packages: core, crypto, audio, avb, avb-wireshark and
-  atdecc-control (the `-dev` packages stay out)
+  atdecc-control (the `-dev` packages stay out). atdecc-control is its own
+  repository, not a submodule; the script clones it beside the submodules,
+  from the same server as the umbrella, when it is missing
 - the tools in [`packages.txt`](packages.txt)
 
 At first boot `gptp.service` starts, and so does the AVB entity chosen with
@@ -54,9 +56,11 @@ counts that as success, so the system does not show as degraded. The AVB
 services and the web control surface do not wait for it.
 
 The web control surface, `statusbar-widget-bridge.service`, is an ATDECC
-controller on eth0 with a browser front end at `http://<hostname>.local/`:
-every entity it discovers, with its controls, selectors, matrices and gPTP
-state.
+controller on eth0 with a browser front end on port 80, at
+`http://<hostname>.local/`: every entity it discovers, with its controls,
+selectors, matrices and gPTP state. It answers on IPv4 and IPv6, link-local
+addresses included, so a computer on a cable straight to the card reaches it
+with no DHCP server.
 
 On a running card, `statusbar-avb-entity list` shows the kinds installed and
 `sudo statusbar-avb-entity set <kind>` switches to another one. Editing
@@ -99,6 +103,29 @@ connection (`podman-machine-default-root`), so the machine itself can stay
 rootless. On Linux, run the script as root. The image's programs run in a
 chroot during the build, so the container is arm64: native on an arm64 host,
 and through qemu-user binfmt on any other.
+
+## Test an image before writing it
+
+    pi5-image/boot-test.sh image-output/statusbar-pi5-<version>-<UTC time>.img.xz
+
+boots the image's root filesystem in systemd-nspawn, on a scratch copy, and
+checks its first boot: the system comes up with no ordering cycle, cloud-init
+finishes, eth0 takes IPv4 and IPv6 link-local addresses, the web control
+surface answers over both from the far end of the link, and avahi runs. It
+prints PASS or FAIL for each and exits 1 if any failed. Reading the image's
+files catches less: an ordering cycle that drops cloud-init, or a
+NetworkManager setting lost at first boot, shows only in a real boot.
+
+gptp and the AVB node are masked during the test, since there is no network
+card clock or AVB network in a container (`NOMASK=1` leaves them on). A few
+units always fail in a container (the EEPROM check, the swap file, growing the
+root filesystem, and `chrony-wait.service`, since chrony cannot set the clock
+there) and are reported, not counted. chrony-wait holds the boot for its three
+minutes first, so a run takes about five.
+
+It needs an arm64 container host, so that the image's programs run natively:
+the podman machine's root connection on an Apple silicon Mac, or root on arm64
+Linux.
 
 ## Write a card
 
