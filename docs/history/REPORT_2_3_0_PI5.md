@@ -1,6 +1,9 @@
 <!-- Copyright 2026 Jeff Koftinoff <jeff.koftinoff@statusbar.com> -->
 <!-- SPDX-License-Identifier: MIT -->
 
+> History: the rig report for release 2.3.0, kept for the record. The release
+> notes in [../releases/](../releases/) say what changed since.
+
 # statusbar 2.3.0 on the Raspberry Pi 5 rig
 
 The umbrella's view of the 2.3.0 work: what changed at this level, how the

@@ -1,0 +1,36 @@
+<!-- Copyright 2026 Jeff Koftinoff <jeff.koftinoff@statusbar.com> -->
+<!-- SPDX-License-Identifier: MIT -->
+
+# statusbar docs
+
+The guides for each library and tool live in that submodule's own `docs/`
+folder; start from its README. This folder holds what belongs to the stack as
+a whole.
+
+## Release notes
+
+One file per release, for every repository at once, newest first. These are
+the only copies; the submodules link here.
+
+- [3.1.0](releases/RELEASE_3_1_0.md), 2026-11-30
+- [3.0.0](releases/RELEASE_3_0_0.md), 2026-11-24
+- [2.15.0](releases/RELEASE_2_15_0.md), 2026-11-20
+- [2.14.0](releases/RELEASE_2_14_0.md), 2026-11-19
+- [2.13.0](releases/RELEASE_2_13_0.md), 2026-11-17
+- [2.12.0](releases/RELEASE_2_12_0.md), 2026-11-16
+- [2.11.0](releases/RELEASE_2_11_0.md), 2026-11-15
+- [2.10.0](releases/RELEASE_2_10_0.md), 2026-11-15
+- [2.9.0](releases/RELEASE_2_9_0.md), 2026-11-14
+- [2.8.0](releases/RELEASE_2_8_0.md), 2026-11-13
+- [2.7.0](releases/RELEASE_2_7_0.md), 2026-11-12
+- [2.5.0](releases/RELEASE_2_5_0.md), 2026-11-10
+- [2.4.0](releases/RELEASE_2_4_0.md), 2026-11-05
+
+Releases not listed here (2.6.0, and those before 2.4.0) have no notes.
+
+## History
+
+Finished reports, kept for the record. They describe the code as it was.
+
+- [REPORT_2_3_0_PI5.md](history/REPORT_2_3_0_PI5.md): the Raspberry Pi 5 rig
+  and its measurements for release 2.3.0.
