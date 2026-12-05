@@ -267,8 +267,7 @@ cmake --build build --target fuzz-all     # campaign: ~30s per fuzzer, corpus un
 ```
 
 Fuzzers are defined in `core`, `crypto`, `audio` and `avb`. For reproducible,
-containerized campaigns (Debian + libc++; the wrapper covers `core`, `crypto`
-and `avb`), use the wrapper instead — see
+containerized campaigns (Debian + libc++), use the wrapper instead — see
 [Debian packages](#debian-packages) below:
 
 ```sh
@@ -312,7 +311,7 @@ Reproducible `.deb` builds for each library run in a Debian container (needs
 ./container-build.sh             # build every package's .deb into deb-output/
 ./container-build.sh avb         # build avb and its dependencies only
 ./container-build-cross.sh       # cross-compile arm64 .debs (no qemu, no tests)
-./container-fuzz.sh              # run the libFuzzer campaigns (core, crypto, avb)
+./container-fuzz.sh              # run the libFuzzer campaigns (core, crypto, audio, avb)
 ```
 
 On a Debian- or Fedora/RHEL-based machine the same packages can be built
