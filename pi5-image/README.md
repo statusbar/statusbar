@@ -79,8 +79,10 @@ while; later runs rebuild only what changed. The result lands in
     statusbar-pi5-<version>-<UTC time>.img.xz.sha256
     statusbar-pi5-<version>-<UTC time>.manifest.txt
 
-The manifest names the base image, the kernel, the commit of every source tree
-and the version of every package in the image.
+The manifest names the base image, the kernel, the version of every package in
+the image, and the commit of every source tree the run built packages from.
+A package taken ready-made (`--debs`, `--skip-build`) carries no commit, so the
+manifest names where it came from instead of a tree that may have moved since.
 
 | Option | Meaning |
 | --- | --- |

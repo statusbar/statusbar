@@ -214,18 +214,31 @@ stage_packages() {
     cp "$k" "$STAGE/"
 }
 
-# Where each source tree stood, for the manifest.
+# One manifest line: where a source tree stands.
+tree_line() {
+    local d="$1" rev
+    [ -d "$ROOT/$d/.git" ] || [ -f "$ROOT/$d/.git" ] || return 0
+    rev=$(git -C "$ROOT/$d" describe --always --dirty --abbrev=12 2> /dev/null) \
+        || rev="unknown (git describe failed)"
+    printf '  %-15s %s\n' "$([ "$d" = . ] && echo umbrella || echo "$d")" "$rev"
+}
+
+# The trees this run built packages from, for the manifest. A package taken
+# ready-made (--debs, --skip-build) carries no commit, so no tree is named for
+# it: a tree may have moved since that package was built.
 write_build_info() {
     local d
     {
-        echo "sources:"
-        for d in . core crypto audio avb atdecc-control linuxptp4avb rtkernel; do
-            if [ -d "$ROOT/$d/.git" ] || [ -f "$ROOT/$d/.git" ]; then
-                printf '  %-15s %s\n' "$([ "$d" = . ] && echo umbrella || echo "$d")" \
-                    "$(git -C "$ROOT/$d" describe --always --dirty --abbrev=12)"
-            fi
-        done
+        echo "sources (the umbrella gives the image scripts):"
+        tree_line .
+        if [ "$SKIP_BUILD" = 0 ]; then
+            [ -n "$DEBS_DIR" ] || for d in core crypto audio avb atdecc-control; do tree_line "$d"; done
+            tree_line linuxptp4avb
+            tree_line rtkernel
+        fi
         [ -n "$DEBS_DIR" ] && echo "statusbar packages from: $DEBS_DIR"
+        [ "$SKIP_BUILD" = 1 ] && echo "kernel and linuxptp4avb: built by an earlier run (--skip-build)"
+        [ "$SKIP_BUILD" = 1 ] && [ -z "$DEBS_DIR" ] && echo "statusbar packages: built by an earlier run (--skip-build)"
         true
     } > "$STAGE/build-info.txt"
 }
