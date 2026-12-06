@@ -12,6 +12,7 @@ a whole.
 One file per release, for every repository at once, newest first. These are
 the only copies; the submodules link here.
 
+- [3.2.0](releases/RELEASE_3_2_0.md), 2026-12-05
 - [3.1.0](releases/RELEASE_3_1_0.md), 2026-11-30
 - [3.0.0](releases/RELEASE_3_0_0.md), 2026-11-24
 - [2.15.0](releases/RELEASE_2_15_0.md), 2026-11-20
