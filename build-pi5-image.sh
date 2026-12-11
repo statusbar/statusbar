@@ -203,11 +203,18 @@ stage_packages() {
     STAGE="$CACHE/stage"
     rm -rf "$STAGE"
     mkdir -p "$STAGE"
-    for pkg in $STATUSBAR_PACKAGES linuxptp4avb; do
-        [ "$pkg" = linuxptp4avb ] && src="$DEB_OUTPUT"
+    # linuxptp4avb depends on the statusbar variant of Debian's linuxptp package
+    # (Provides: linuxptp-statusbar), which its build makes beside it: both come
+    # from this tree's build, whatever --debs names.
+    for pkg in $STATUSBAR_PACKAGES linuxptp4avb linuxptp; do
+        case "$pkg" in linuxptp4avb | linuxptp) src="$DEB_OUTPUT" ;; esac
         f=$(newest_deb "$src" "$pkg")
         cp "$f" "$STAGE/"
     done
+    case "$(basename "$f")" in
+        linuxptp_*+statusbar*) ;;
+        *) die "$(basename "$f") is not the statusbar variant of linuxptp (build linuxptp4avb, or drop --skip-build)" ;;
+    esac
     k=$(kernel_deb)
     [ -n "$k" ] || die "no kernel package in $VARIANT_DIR/out (build it, or drop --skip-build)"
     [ "$(printf '%s\n' "$k" | wc -l | tr -d ' ')" -eq 1 ] || die "more than one kernel package in $VARIANT_DIR/out"

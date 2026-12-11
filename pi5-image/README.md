@@ -10,7 +10,9 @@
   trees over the realtime kernel's whenever it is upgraded; the image adds
   [`zz-statusbar-rtkernel`](zz-statusbar-rtkernel), a hook that runs after it
   and puts the realtime kernel's back. The build checks them byte for byte.
-- linuxptp4avb (ptp4l as `gptp.service`, grandmaster capable)
+- linuxptp4avb (ptp4l as `gptp.service`, grandmaster capable), with the
+  statusbar variant of Debian's linuxptp package that it depends on; the
+  linuxptp4avb build makes both
 - the statusbar runtime packages: core, crypto, audio, avb, avb-wireshark and
   atdecc-control (the `-dev` packages stay out). atdecc-control is its own
   repository, not a submodule; the script clones it beside the submodules,
