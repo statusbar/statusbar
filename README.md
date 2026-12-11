@@ -342,8 +342,20 @@ into a working AVB node: Raspberry Pi OS Lite with the realtime kernel from
 `rtkernel/`, `ptp4l` from `linuxptp4avb/`, the statusbar runtime packages
 (atdecc-control's among them, so the web UI is served on port 80) and one AVB
 entity chosen with `--entity`. It runs in a container and needs `podman`.
-[pi5-image/README.md](pi5-image/README.md) has the options, what the image
-does at first boot, and how to reach it.
+For example:
+
+```sh
+./build-pi5-image.sh                                  # a tone generator (the default)
+./build-pi5-image.sh --entity audio-aaf --no-web-ui   # the Milan audio entity, for a conformance test
+./build-pi5-image.sh --entity audio-tones-aaf --user admin --ssh-key ~/.ssh/id_ed25519.pub
+                                                      # the Milan audio entity with tone controls, and a login
+./build-pi5-image.sh --entity am824-aaf-bridge --mac-model   # the AM824 to AAF bridge, for a Mac
+./build-pi5-image.sh --skip-build --debs /path/to/debs --entity audio-tones-aaf   # from packages already built
+```
+
+[pi5-image/README.md](pi5-image/README.md) has a command line for every kind
+of image, the options, what the image does at first boot, and how to reach
+it.
 
 ### Formatting
 

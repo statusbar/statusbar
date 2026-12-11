@@ -7,6 +7,13 @@ The guides for each library and tool live in that submodule's own `docs/`
 folder; start from its README. This folder holds what belongs to the stack as
 a whole.
 
+## Raspberry Pi 5 image
+
+[../pi5-image/README.md](../pi5-image/README.md), beside the scripts it
+describes: the command line for each kind of image (tone generator, the Milan
+audio entities, the bridge), the options, what a card does at first boot and
+how to test and write one.
+
 ## Release notes
 
 One file per release, for every repository at once, newest first. These are
