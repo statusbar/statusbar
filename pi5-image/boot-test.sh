@@ -24,11 +24,13 @@
 # It prints PASS or FAIL for each and exits 1 if any failed.
 #
 # Needs podman and an arm64 container host, so that nspawn runs the image's
-# programs natively: on an Apple silicon Mac the podman machine's root
-# connection (CONTAINER_CONNECTION, default podman-machine-default-root); on
-# arm64 Linux, run this script as root. It reuses build-pi5-image.sh's tools
-# container and installs systemd-container, iproute2, procps and curl in it on
-# each run, so it needs network access. A run takes a few minutes.
+# programs natively, and a podman that runs as root: on an Apple silicon Mac
+# the podman machine's root connection (CONTAINER_CONNECTION, default
+# podman-machine-default-root); on arm64 Linux, sudo for the podman calls when
+# the script is not run as root (root-podman.sh). It reuses
+# build-pi5-image.sh's tools container and installs systemd-container,
+# iproute2, procps and curl in it on each run, so it needs network access. A
+# run takes a few minutes.
 set -euo pipefail
 
 TOOLS_IMAGE="localhost/statusbar-pi5-image-tools:trixie"
@@ -225,18 +227,9 @@ IMAGE_DIR="$(cd "$(dirname "$1")" && pwd)"
 IMAGE_NAME="$(basename "$1")"
 command -v podman > /dev/null || die "podman is not installed"
 
-case "$(uname -s)" in
-    Darwin) CONTAINER_CONNECTION="${CONTAINER_CONNECTION-podman-machine-default-root}" ;;
-    *) CONTAINER_CONNECTION="${CONTAINER_CONNECTION-}" ;;
-esac
-root_podman() {
-    if [ -n "$CONTAINER_CONNECTION" ]; then
-        podman --connection "$CONTAINER_CONNECTION" "$@"
-    else
-        [ "$(id -u)" -eq 0 ] || die "the boot test needs root: run as root, or set CONTAINER_CONNECTION"
-        podman "$@"
-    fi
-}
+# shellcheck source=pi5-image/root-podman.sh
+. "$HERE/root-podman.sh"
+root_podman_setup "the boot test"
 
 arch=$(root_podman info --format '{{.Host.Arch}}')
 case "$arch" in

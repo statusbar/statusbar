@@ -36,9 +36,12 @@
 #
 # Needs podman. Packages build in containers as usual. The image itself is
 # assembled in a privileged container, since it loop-mounts the image's
-# partitions: on a Mac that container runs on the podman machine's root
-# connection (CONTAINER_CONNECTION, default podman-machine-default-root), so
-# the machine itself can stay rootless; on Linux run this script as root.
+# partitions, and that container needs a podman that runs as root: on a Mac
+# the podman machine's root connection (CONTAINER_CONNECTION, default
+# podman-machine-default-root), so the machine itself can stay rootless; on
+# Linux, sudo for that one step when the script is not run as root. Which it
+# is, and whether it works, is settled before anything is built
+# (pi5-image/root-podman.sh).
 # The container and the image's chroot are arm64: native on an arm64 host,
 # through qemu-user binfmt elsewhere.
 set -euo pipefail
@@ -109,18 +112,8 @@ elif [ -n "$NODE_SSH_KEY_FILE" ] || [ -n "$NODE_PASSWORD" ]; then
     die "--ssh-key and --password go with --user"
 fi
 
-case "$(uname -s)" in
-    Darwin) CONTAINER_CONNECTION="${CONTAINER_CONNECTION-podman-machine-default-root}" ;;
-    *) CONTAINER_CONNECTION="${CONTAINER_CONNECTION-}" ;;
-esac
-root_podman() {
-    if [ -n "$CONTAINER_CONNECTION" ]; then
-        podman --connection "$CONTAINER_CONNECTION" "$@"
-    else
-        [ "$(id -u)" -eq 0 ] || die "the image step needs root: run as root, or set CONTAINER_CONNECTION"
-        podman "$@"
-    fi
-}
+# shellcheck source=pi5-image/root-podman.sh
+. "$HERE/root-podman.sh"
 
 sha256_of() {
     if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'
@@ -135,6 +128,8 @@ esac
 VARIANT_DIR="$ROOT/rtkernel/variants/$KERNEL_VARIANT"
 [ -d "$VARIANT_DIR" ] || die "no rtkernel variant $KERNEL_VARIANT (rtkernel/variants/)"
 command -v podman > /dev/null || die "podman is not installed"
+# Before the builds: a host that cannot do the image step says so now.
+root_podman_setup "the image step"
 mkdir -p "$CACHE" "$OUTPUT"
 OUTPUT="$(cd "$OUTPUT" && pwd)"
 DEB_OUTPUT="${DEB_OUTPUT:-$ROOT/deb-output}"
@@ -296,6 +291,7 @@ assemble() {
         -e NODE_SSH_KEY="$NODE_SSH_KEY" \
         -e CMDLINE_ADD="$(cmdline_additions)" \
         "$TOOLS_IMAGE" bash /pi5/customize.sh
+    root_podman_gives "$OUTPUT/$out_name".*
     log "image: $OUTPUT/$out_name.img.xz"
     cat "$OUTPUT/$out_name.img.xz.sha256"
 }

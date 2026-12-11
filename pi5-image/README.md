@@ -104,7 +104,11 @@ manifest names where it came from instead of a tree that may have moved since.
 The image is assembled in a privileged container, because it loop-mounts the
 image's partitions. On a Mac that container runs on the podman machine's root
 connection (`podman-machine-default-root`), so the machine itself can stay
-rootless. On Linux, run the script as root. The image's programs run in a
+rootless. On Linux the script runs podman through sudo for that one step when
+it is not run as root: it asks for the sudo password at the start, before
+anything is built, and the builds themselves stay the caller's. With no sudo,
+run it as root, or name a podman connection that runs as root in
+`CONTAINER_CONNECTION`. The image's programs run in a
 chroot during the build, so the container is arm64: native on an arm64 host,
 and through qemu-user binfmt on any other.
 
@@ -213,8 +217,8 @@ there) and are reported, not counted. chrony-wait holds the boot for its three
 minutes first, so a run takes about five.
 
 It needs an arm64 container host, so that the image's programs run natively:
-the podman machine's root connection on an Apple silicon Mac, or root on arm64
-Linux.
+the podman machine's root connection on an Apple silicon Mac, or arm64 Linux,
+where it runs podman through sudo as the image script does.
 
 ## Write a card
 
