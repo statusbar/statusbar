@@ -158,13 +158,17 @@ compiler up automatically.
 - **GCC:** `./local-build-gcc.sh` (or `STATUSBAR_TOOLCHAIN=gcc`) builds with
   GCC and libstdc++. That toolchain builds C++26 and needs GCC 15 or newer;
   with GCC 14, add `-DSTATUSBAR_CXX_STANDARD=23`.
-- **Debian/Ubuntu (incl. Raspberry Pi 5):** the stock LLVM toolchain and dev
-  libraries:
+- **Debian, Ubuntu, Raspberry Pi OS, Fedora:** one script installs the
+  distribution's toolchain and development libraries, the pinned
+  clang-format and the git hooks, and says what a machine still lacks:
   ```sh
-  sudo apt install clang clang-tools clangd lld llvm libc++-dev libc++abi-dev \
-      cmake ninja-build ccache pkg-config \
-      libasound2-dev libbpf-dev libxdp-dev libelf-dev zlib1g-dev
+  ./dev-setup.sh --install      # sudo apt-get or sudo dnf, then the rest
+  ./dev-setup.sh                # check: ok / MISSING, and how to fix it
+  ./dev-setup.sh --packages     # only print the package install command
   ```
+  [docs/DEVELOPER_SETUP.md](docs/DEVELOPER_SETUP.md) goes through each step:
+  packages, formatter, hooks, git identity, the first build and the
+  clang-tidy plugin the house rules need.
 
 ### Quick build
 
@@ -193,8 +197,8 @@ The functional run has its own switch, for a host that cannot run them:
 STATUSBAR_SKIP_FUNCTIONAL_TESTS=1 ./local-build.sh   # unit tests only
 ```
 
-`./install-hooks.sh` installs a pre-commit hook for formatting and the block
-rule. `./install-hooks.sh --functional` adds the functional tests to it, for
+`./install-hooks.sh` installs a pre-commit hook for formatting and the house
+rules (`./dev-setup.sh --install` runs it). `./install-hooks.sh --functional` adds the functional tests to it, for
 the repository being committed to, when the staged change touches C++ or
 CMake and that repository has a configured build directory. That step is off
 unless asked for.

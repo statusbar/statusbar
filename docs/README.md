@@ -7,6 +7,12 @@ The guides for each library and tool live in that submodule's own `docs/`
 folder; start from its README. This folder holds what belongs to the stack as
 a whole.
 
+## Setting up a development machine
+
+[DEVELOPER_SETUP.md](DEVELOPER_SETUP.md): what a Debian, Ubuntu, Fedora or
+macOS machine needs to build the tree, run its tests and make a commit CI
+will take, and the script that installs and checks it (`dev-setup.sh`).
+
 ## Raspberry Pi 5 image
 
 [../pi5-image/README.md](../pi5-image/README.md), beside the scripts it
