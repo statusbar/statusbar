@@ -170,38 +170,13 @@ PREFIX=/usr/local
 TOOLCHAIN_FILE="$ROOT/core/cmake/toolchain-$STATUSBAR_TOOLCHAIN.cmake"
 
 # ---- prerequisites --------------------------------------------------------
-# The same set the builder image (core/Containerfile) installs, so a native
-# build sees what the container build sees; named per distribution family.
-# A host without one (macOS, say) builds tgz only and brings its own tools.
-case "$HOST_PKGS" in
-  deb)
-    PREREQ_PKGS="clang clang-tools lld libc++-dev libc++abi-dev libclang-rt-dev \
-cmake ninja-build ccache pkg-config dpkg-dev file ca-certificates git \
-python3 python3-jsonschema libasound2-dev libbpf-dev libxdp-dev libelf-dev zlib1g-dev"
-    [ "$STATUSBAR_TOOLCHAIN" = gcc ] && PREREQ_PKGS="$PREREQ_PKGS g++"
-    INSTALL_CMD="sudo apt-get install -y --no-install-recommends"
-    ;;
-  rpm)
-    # zlib: Fedora >= 40 ships zlib-ng-compat-devel, older Fedora and RHEL
-    # ship zlib-devel; either satisfies pkg-config's zlib.
-    _zlib="zlib-devel"
-    if command -v dnf >/dev/null 2>&1 && dnf -q list --available zlib-ng-compat-devel >/dev/null 2>&1; then
-      _zlib="zlib-ng-compat-devel"
-    fi
-    PREREQ_PKGS="clang clang-tools-extra lld libcxx-devel libcxxabi-devel compiler-rt \
-cmake ninja-build ccache pkgconf-pkg-config rpm-build file git \
-python3 python3-jsonschema alsa-lib-devel libbpf-devel libxdp-devel elfutils-libelf-devel $_zlib"
-    [ "$STATUSBAR_TOOLCHAIN" = gcc ] && PREREQ_PKGS="$PREREQ_PKGS gcc-c++"
-    INSTALL_CMD="sudo dnf install -y"
-    ;;
-  none)
-    # No package manager to drive; the missing-tools report below names
-    # what to install by hand (on macOS the Xcode command line tools bring
-    # clang, git and python3; Homebrew brings cmake and ninja).
-    PREREQ_PKGS=""
-    INSTALL_CMD=""
-    ;;
-esac
+# The lists live in dev-packages.sh, which dev-setup.sh reads too, so a
+# native build and a development machine are told of the same packages.
+# They go by HOST_FAMILY, the distribution's own package manager, which is
+# not always HOST_PKGS: a Fedora machine with dpkg installed can build .deb
+# packages and still installs its prerequisites with dnf.
+# shellcheck source=dev-packages.sh
+. "$ROOT/dev-packages.sh"
 
 if [ "$INSTALL_PREREQS" -eq 1 ]; then
   if [ -z "$INSTALL_CMD" ]; then
@@ -244,10 +219,10 @@ fi
 # build (and this check) finds them; the build treats it as optional, so it
 # is required only where those libraries are.
 need_lib() { pkg-config --exists "$1" 2>/dev/null || missing="$missing $2"; }
-case "$HOST_PKGS" in
+case "$HOST_FAMILY" in
   deb | rpm) need_cmd pkg-config pkg-config ;;
 esac
-case "$HOST_PKGS" in
+case "$HOST_FAMILY" in
   deb)
     need_lib alsa libasound2-dev
     need_lib libbpf libbpf-dev
@@ -265,7 +240,7 @@ case "$HOST_PKGS" in
 esac
 # jsonschema only feeds an avb ctest that skips when it is absent; required
 # on Linux for parity with the container image, optional elsewhere.
-case "$HOST_PKGS" in
+case "$HOST_FAMILY" in
   deb | rpm)
     python3 -c 'import jsonschema' 2>/dev/null || missing="$missing python3-jsonschema"
     ;;
@@ -274,7 +249,7 @@ if [ "$STATUSBAR_TOOLCHAIN" = clang ]; then
   # libc++ headers: the clang toolchain file builds with -stdlib=libc++.
   if ! printf '#include <vector>\nint main(){}\n' \
        | clang++ -stdlib=libc++ -x c++ -fsyntax-only - >/dev/null 2>&1; then
-    case "$HOST_PKGS" in
+    case "$HOST_FAMILY" in
       deb) missing="$missing libc++-dev libc++abi-dev" ;;
       rpm) missing="$missing libcxx-devel libcxxabi-devel" ;;
       none) missing="$missing libc++" ;;
