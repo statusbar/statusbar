@@ -34,7 +34,10 @@ for pkg in core crypto audio avb; do
     fi
 done
 
-# Format the umbrella's own CMake files.
+# Format the umbrella's own CMake files. The entries of cmake/ that are links
+# into core/cmake are core's: its reformat.sh formats them above, and in a
+# checkout without the core submodule they lead nowhere. Only a regular file
+# in cmake/ is the umbrella's own.
 if command -v cmake-format >/dev/null 2>&1; then
     if [ -n "$check_arg" ]; then
         cmake_args="--check"
@@ -42,7 +45,7 @@ if command -v cmake-format >/dev/null 2>&1; then
         cmake_args="-i"
     fi
     cmake-format $cmake_args CMakeLists.txt || overall_status=1
-    find cmake -name '*.cmake' -print0 2>/dev/null \
+    find cmake -type f -name '*.cmake' -print0 2>/dev/null \
         | xargs -0 -r cmake-format $cmake_args || overall_status=1
 fi
 
