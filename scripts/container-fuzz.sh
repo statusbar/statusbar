@@ -28,7 +28,7 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEB_OUTPUT="${DEB_OUTPUT:-$ROOT/deb-output}"
 FUZZ_OUTPUT="${FUZZ_OUTPUT:-$ROOT/fuzz-output}"
 FUZZ_DURATION="${FUZZ_DURATION:-30}"

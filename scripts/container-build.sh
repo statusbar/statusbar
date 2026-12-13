@@ -20,7 +20,7 @@
 # other. Set STATUSBAR_STATIC_CXX=ON|OFF to override the static-runtime choice.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Compiler selection, passed down to each package's container-build.sh.
 STATUSBAR_TOOLCHAIN="${STATUSBAR_TOOLCHAIN:-clang}"
 case "$STATUSBAR_TOOLCHAIN" in

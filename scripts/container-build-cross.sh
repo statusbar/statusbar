@@ -22,7 +22,7 @@
 # C++ runtime by default (override with STATUSBAR_STATIC_CXX=ON|OFF).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Compiler selection, passed down to each package's container-build-cross.sh.
 STATUSBAR_TOOLCHAIN="${STATUSBAR_TOOLCHAIN:-clang}"
 case "$STATUSBAR_TOOLCHAIN" in

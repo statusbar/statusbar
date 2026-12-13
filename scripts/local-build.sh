@@ -1,6 +1,13 @@
 #! /bin/bash
 
 set -e
+
+# The repository root is the directory above this script's. Everything below
+# is relative to it, as it was when this script lived there and was run from
+# there: the build tree, the source directory and the toolchain file. So the
+# script does the same from any current directory.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
 set -x
 
 # STATUSBAR_TOOLCHAIN picks the compiler: clang (default) or gcc. Same knob as

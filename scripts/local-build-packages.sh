@@ -59,7 +59,7 @@
 # or when one of its dependencies was rebuilt during this run.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 INSTALL_PREREQS=0
 CLEAN=0
@@ -175,8 +175,8 @@ TOOLCHAIN_FILE="$ROOT/core/cmake/toolchain-$STATUSBAR_TOOLCHAIN.cmake"
 # They go by HOST_FAMILY, the distribution's own package manager, which is
 # not always HOST_PKGS: a Fedora machine with dpkg installed can build .deb
 # packages and still installs its prerequisites with dnf.
-# shellcheck source=dev-packages.sh
-. "$ROOT/dev-packages.sh"
+# shellcheck source=scripts/dev-packages.sh
+. "$ROOT/scripts/dev-packages.sh"
 
 if [ "$INSTALL_PREREQS" -eq 1 ]; then
   if [ -z "$INSTALL_CMD" ]; then

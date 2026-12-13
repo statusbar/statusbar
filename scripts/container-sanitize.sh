@@ -46,7 +46,7 @@ case "$SANITIZER" in
     ;;
 esac
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATUSBAR_TOOLCHAIN="${STATUSBAR_TOOLCHAIN:-clang}"
 case "$STATUSBAR_TOOLCHAIN" in
   clang) _default_debian="trixie" ;;
@@ -116,6 +116,6 @@ echo "=== $SANITIZER build and tests: $TARGET_PLATFORM, $STATUSBAR_TOOLCHAIN, bu
   ${UBSAN_OPTIONS:+-e "UBSAN_OPTIONS=$UBSAN_OPTIONS"} \
   ${TSAN_OPTIONS:+-e "TSAN_OPTIONS=$TSAN_OPTIONS"} \
   -w /src \
-  "$IMAGE" ./local-build.sh \
+  "$IMAGE" ./scripts/local-build.sh \
     -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache "$@"
 echo "=== $SANITIZER: the build and its tests passed ==="

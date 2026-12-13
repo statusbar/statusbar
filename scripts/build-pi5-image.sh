@@ -46,7 +46,7 @@
 # through qemu-user binfmt elsewhere.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HERE="$ROOT/pi5-image"
 KERNEL_VARIANT="6.12.90-nohzfull-rt+"
 ENTITY="tone-generator"
@@ -152,7 +152,7 @@ ensure_atdecc_control() {
 build_packages() {
     ensure_atdecc_control
     log "statusbar packages (container-build$BUILD_KIND.sh)"
-    "$ROOT/container-build$BUILD_KIND.sh"
+    "$ROOT/scripts/container-build$BUILD_KIND.sh"
     if [ -n "$BUILD_KIND" ]; then
         log "atdecc-control packages"
         "$ROOT/atdecc-control/scripts/container-build-cross.sh"

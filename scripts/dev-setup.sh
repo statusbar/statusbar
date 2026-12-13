@@ -36,7 +36,7 @@
 
 set -eu
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 mode=check
@@ -58,8 +58,8 @@ for arg in "$@"; do
     esac
 done
 
-# shellcheck source=dev-packages.sh
-. "$ROOT/dev-packages.sh"
+# shellcheck source=scripts/dev-packages.sh
+. "$ROOT/scripts/dev-packages.sh"
 
 # ---- the package command ----------------------------------------------------
 
@@ -174,7 +174,7 @@ install_hooks() {
         return 0
     fi
     echo "=== installing git hooks ==="
-    sh "$ROOT/install-hooks.sh"
+    sh "$ROOT/scripts/install-hooks.sh"
 }
 
 if [ "$mode" = install ]; then

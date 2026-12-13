@@ -47,7 +47,7 @@ case "${1:-}" in
         ;;
 esac
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 GATE="$ROOT/core/check-block-statements.sh"
 FUNCTIONAL="$ROOT/core/run-functional-tests.sh"

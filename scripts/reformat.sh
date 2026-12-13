@@ -18,7 +18,7 @@ esac
 
 # Run from the umbrella root regardless of the caller's CWD, so the
 # per-package reformat.sh scripts (which use root-relative paths) resolve.
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 overall_status=0
