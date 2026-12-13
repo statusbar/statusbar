@@ -3,9 +3,15 @@
 # SPDX-License-Identifier: MIT
 
 # Install the pre-commit hook into the umbrella repo and every initialized
-# submodule. The hook runs `sh reformat.sh --check` at the repo root and
-# refuses the commit if anything would be reformatted; repos without a
-# reformat.sh (rtkernel, linuxptp4avb) get the same hook, which no-ops.
+# submodule. The hook runs the repository's formatter with --check and
+# refuses the commit if anything would be reformatted. A package keeps its
+# formatter as reformat.sh at its root; the umbrella's is scripts/reformat.sh.
+# The hook looks in both places each time it runs, so one clone can go back
+# and forth across the commit that moved the umbrella's. A repository with no
+# formatter when the hooks are installed (rtkernel, linuxptp4avb) gets a hook
+# that does nothing. One that had a formatter then and has none in either
+# place now fails the commit and says so: a format check that stops in
+# silence is how unformatted code gets in.
 #
 # It then runs core's check-block-statements.sh on the staged C++ -- the
 # house rule that bounds the statements in one block, enforced only on the
@@ -80,22 +86,49 @@ EOF
     chmod +x "$hooks_dir/commit-msg"
 }
 
+# Whether the repository at $1 has a formatter, in either place a hook looks.
+has_formatter() {
+    [ -f "$1/reformat.sh" ] || [ -f "$1/scripts/reformat.sh" ]
+}
+
+# write_hook <hooks dir> <repository dir>
 write_hook() {
     hooks_dir=$1
+    if has_formatter "$2"; then had_formatter=1; else had_formatter=0; fi
     mkdir -p "$hooks_dir"
     {
         cat <<'EOF'
 #! /bin/sh
 # Installed by install-hooks.sh — edit there, not here.
-# Refuse the commit if reformat.sh --check reports formatting drift.
-[ -f reformat.sh ] || exit 0
+# Refuse the commit if the repository's formatter reports formatting drift.
+EOF
+        printf "HAD_FORMATTER=%s\n" "$had_formatter"
+        cat <<'EOF'
+# The formatter is reformat.sh at a package's root and scripts/reformat.sh in
+# the umbrella; an older umbrella commit has it at the root too.
+REFORMAT=""
+for candidate in reformat.sh scripts/reformat.sh; do
+    if [ -f "$candidate" ]; then
+        REFORMAT=$candidate
+        break
+    fi
+done
+if [ -z "$REFORMAT" ]; then
+    # Nothing to check in a repository that never had a formatter.
+    [ "$HAD_FORMATTER" = 1 ] || exit 0
+    echo "pre-commit: this repository had a formatter when the hooks were installed" >&2
+    echo "and has none now, at reformat.sh or scripts/reformat.sh: the format check" >&2
+    echo "cannot run. Install the hooks again from the umbrella" >&2
+    echo "(scripts/install-hooks.sh) and commit again." >&2
+    exit 1
+fi
 # The pinned formatters install via pipx into ~/.local/bin (see
 # requirements-format.txt); prefer that over any newer system/brew copy.
 PATH="$HOME/.local/bin:$PATH"
-if ! sh reformat.sh --check; then
+if ! sh "$REFORMAT" --check; then
     echo "" >&2
     echo "pre-commit: formatting check failed." >&2
-    echo "Fix with 'sh reformat.sh', restage, and commit again." >&2
+    echo "Fix with 'sh $REFORMAT', restage, and commit again." >&2
     exit 1
 fi
 # The block-statements house rule, on the staged C++ only. The gate lives in
@@ -119,7 +152,7 @@ EOF
 
 # The umbrella repo itself.
 hooks_dir=$(git rev-parse --path-format=absolute --git-path hooks)
-write_hook "$hooks_dir"
+write_hook "$hooks_dir" .
 write_commit_msg_hook "$hooks_dir"
 echo "installed pre-commit and commit-msg hooks: . -> $hooks_dir"
 
@@ -132,7 +165,7 @@ git config --file .gitmodules --get-regexp '^submodule\..*\.path$' \
         continue
     fi
     hooks_dir=$(git -C "$sm" rev-parse --path-format=absolute --git-path hooks)
-    write_hook "$hooks_dir"
+    write_hook "$hooks_dir" "$sm"
     write_commit_msg_hook "$hooks_dir"
     echo "installed pre-commit and commit-msg hooks: $sm -> $hooks_dir"
 done

@@ -324,10 +324,14 @@ check_hooks() {
     hooks=$(git rev-parse --git-path hooks 2>/dev/null || true)
     if [ -z "$hooks" ]; then
         note "not a git checkout: no hooks to look for"
-    elif grep -q 'install-hooks.sh' "$hooks/pre-commit" 2>/dev/null && [ -f "$hooks/commit-msg" ]; then
-        ok "git hooks (pre-commit, commit-msg)"
+    elif ! grep -q 'install-hooks.sh' "$hooks/pre-commit" 2>/dev/null || [ ! -f "$hooks/commit-msg" ]; then
+        lacks "git hooks" "./scripts/install-hooks.sh (after: git submodule update --init --recursive)"
+    elif ! grep -q 'scripts/reformat.sh' "$hooks/pre-commit"; then
+        # A hook written before the formatter moved looks for it at the root
+        # alone, finds nothing there, and lets every commit through.
+        lacks "git hooks from before the scripts moved: the format check no longer runs" "./scripts/install-hooks.sh"
     else
-        lacks "git hooks" "./install-hooks.sh (after: git submodule update --init --recursive)"
+        ok "git hooks (pre-commit, commit-msg)"
     fi
     if [ -n "$(git config --get user.name 2>/dev/null || true)" ] && [ -n "$(git config --get user.email 2>/dev/null || true)" ]; then
         ok "git identity: $(git config --get user.name) <$(git config --get user.email)>"
