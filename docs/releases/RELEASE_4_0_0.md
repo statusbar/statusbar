@@ -149,7 +149,14 @@ Things that change what goes on the wire, or what a default does:
 | audio            | `4.0.0`                       | `7177c90` | `c4620a5` (3.2.0) |
 | avb              | `4.0.0`, `wireshark-v4.0.0`   | `f9dd0b2` | `55ec85f` (3.2.0) |
 | atdecc-control   | `4.0.0`                       | `8e47bd3` | `5cb66f9` (3.2.0) |
-| umbrella         | `4.0.0`                       | `fad891d` | `84a2ad3` (3.2.0) |
+| umbrella         | `4.0.0`                       | its tag   | `84a2ad3` (3.2.0) |
+
+The umbrella's commit is the one its tag `4.0.0` names: these notes are
+in it and cannot give its hash. It holds the formatter fix and the
+zephyr bump listed under umbrella below. The umbrella was first tagged
+4.0.0 at `fad891d`, the same day, before those and these notes, and the
+tag was moved within hours. The other five tags did not move, and the
+packages they build are the same.
 
 The mains and the tags are on the staging remote and on all three public
 mirrors (opensource, Codeberg, GitHub), verified ref-for-ref after the
@@ -481,9 +488,16 @@ are now.
   on Linux it runs podman through sudo for that one step. The manifest
   names only the trees a run built packages from.
   `pi5-image/README.md` has a command line for each kind of image.
+- **`scripts/reformat.sh` in a checkout without core.** The umbrella's
+  `cmake/` holds links into `core/cmake`. The formatter followed them,
+  so where the core submodule was not checked out the check failed and
+  the pre-commit hook refused every commit. It takes only a regular
+  file of `cmake/` as the umbrella's own now; core's formatter has the
+  rest.
 - zephyr bumped to the MAAP entity and the gPTP bench notes
-  (`cbc10e3`, `3453edc`); linuxptp4avb to 0.4.9 and its PHY latency
-  note (`4db0b24`).
+  (`cbc10e3`, `3453edc`), and with these notes to the entity on
+  Zephyr's gPTP, its talker and the one-hour run; linuxptp4avb to
+  0.4.9 and its PHY latency note (`4db0b24`).
 
 ## Public API changes
 
@@ -648,17 +662,32 @@ Not tagged 4.0.0, as they keep their own versions:
     with link speed.
 - **rtkernel**: the image build named where it is now, and nothing
   else since 3.2.0.
-- **zephyr**: the nanoavb entity takes its talker address from MAAP
-  (307,712 B of flash on a NUCLEO-H753ZI, 12 KB more).
-  `docs/NUCLEO_H753ZI_CLOCK.md` and `docs/GPTP_PHY_LATENCY.md` are two
-  notes from running Zephyr 4.5.0's gPTP sample on the board against a
-  Linux peer. The board's reference clock was measured about 0.7 %
-  fast. The stack corrects no PHY latency, so one metre of cable
-  measured as about a microsecond; with an estimated correction on
-  both ends each end measured under 35 ns, and the same caution
-  holds for that estimate. `patches/zephyr-4.5.0` has
-  the bench patch, which adds ingress and egress latency options to
-  the STM32 Ethernet driver.
+- **zephyr** (experimental, and outside CI; its README says what that
+  means):
+  - The nanoavb entity takes its talker address from MAAP (307,712 B
+    of flash on a NUCLEO-H753ZI, 12 KB more).
+  - It can take gPTP from Zephyr 4.5.0's own stack, as a slave, and
+    then reports that stack's grandmaster, path delay and asCapable in
+    ADP and GET_AVB_INFO.
+  - With that it can send its AAF stream, started by hand on the
+    shell: 8 channels at 96 kHz, each packet sent at the first tick of
+    a 50 us timer at or after its launch time on a 125 us grid of gPTP
+    time. ACMP does not start the stream and no Talker Advertise is
+    declared for it.
+  - `docs/TALKER_SOAK_NUCLEO_H753ZI.md` is one hour of that stream to
+    a Linux peer with every frame checked: 28,827,657 sent and
+    received, none dropped. The board's gPTP time wandered 0.6 ms
+    either side of the grandmaster's, and the stream's timestamps
+    carry that.
+  - `docs/NUCLEO_H753ZI_CLOCK.md` and `docs/GPTP_PHY_LATENCY.md` are
+    two notes from running Zephyr 4.5.0's gPTP sample on the board
+    against a Linux peer. The board's reference clock was measured
+    about 0.7 % fast. The stack corrects no PHY latency, so one metre
+    of cable measured as about a microsecond; with an estimated
+    correction on both ends each end measured under 35 ns, and the
+    same caution holds for that estimate. `patches/zephyr-4.5.0` has
+    the bench patch, which adds ingress and egress latency options to
+    the STM32 Ethernet driver.
 
 ## Build, test and verify
 
@@ -699,8 +728,11 @@ Not tagged 4.0.0, as they keep their own versions:
   no value to configure: a correction that large leaves an unfiltered
   reading no room for its noise, and nothing ships it.
 - The Zephyr nanoavb entity was built for a NUCLEO-H753ZI and for
-  mps2/an385. In QEMU it sent four MAAP probes, the announce at
-  1.72 s, and its first ENTITY_AVAILABLE 3 ms later.
+  mps2/an385 against the tagged core and avb, by hand: no CI gate
+  builds or checks the zephyr repository. In QEMU the MAAP entity
+  sent four MAAP probes, the announce at 1.72 s, and its first
+  ENTITY_AVAILABLE 3 ms later. On the board the talker ran for an
+  hour against a Linux peer on a direct cable.
 
 ## Where the detail is
 
@@ -725,8 +757,10 @@ Not tagged 4.0.0, as they keep their own versions:
 - `pi5-image/README.md`: a command line for each kind of image.
 - `linuxptp4avb/README.md`, `linuxptp4avb/docs/PHY_LATENCY.md` and
   `linuxptp4avb/bench/`: the profile, the variant and the bench.
-- `zephyr/docs/NUCLEO_H753ZI_CLOCK.md` and
-  `zephyr/docs/GPTP_PHY_LATENCY.md`: the board's clock and PHY
-  latency.
+- `zephyr/README.md`: what is experimental and incomplete there.
+  `zephyr/docs/NUCLEO_H753ZI_CLOCK.md`,
+  `zephyr/docs/GPTP_PHY_LATENCY.md` and
+  `zephyr/docs/TALKER_SOAK_NUCLEO_H753ZI.md`: the board's clock, PHY
+  latency, and the talker's one-hour run.
 - `RELEASE_3_2_0.md` and the earlier notes (this folder): the previous
   releases.
