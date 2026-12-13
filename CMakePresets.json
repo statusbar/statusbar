@@ -60,7 +60,7 @@
     {
       "name": "tsan",
       "displayName": "Aggregate (ThreadSanitizer)",
-      "description": "The dev build under ThreadSanitizer: a data race between two threads fails the test that has it. Its own build directory; STATUSBAR_SANITIZER=tsan ./local-build.sh builds and tests it in one command.",
+      "description": "The dev build under ThreadSanitizer: a data race between two threads fails the test that has it. Its own build directory; STATUSBAR_SANITIZER=tsan ./scripts/local-build.sh builds and tests it in one command.",
       "inherits": "dev",
       "binaryDir": "${sourceDir}/build-tsan",
       "cacheVariables": { "ENABLE_TSAN": "ON" }

@@ -1,6 +1,6 @@
 # Raspberry Pi 5 SD-card image
 
-`../build-pi5-image.sh` builds a complete Raspberry Pi 5 image from this tree:
+`../scripts/build-pi5-image.sh` builds a complete Raspberry Pi 5 image from this tree:
 
 - Raspberry Pi OS Lite (arm64, Debian trixie), pinned in [`base.conf`](base.conf)
 - the realtime kernel from `rtkernel/` (default variant `6.12.90-nohzfull-rt+`),
@@ -71,7 +71,7 @@ the same.
 
 ## Build
 
-    ./build-pi5-image.sh
+    ./scripts/build-pi5-image.sh
 
 Needs podman. The first run builds every package and the kernel and takes a
 while; later runs rebuild only what changed. The result lands in
@@ -120,14 +120,14 @@ One line builds one image. Run them from the top of this repository.
 
 | The card boots as | Command |
 | --- | --- |
-| a tone generator: a talker with an AAF and a CRF stream, eight tones (the default) | `./build-pi5-image.sh` |
-| the Milan audio entity, an AAF and a CRF stream each way, with the model the Milan tests ran on | `./build-pi5-image.sh --entity audio-aaf` |
-| that entity for a conformance test, with no controller on the card | `./build-pi5-image.sh --entity audio-aaf --no-web-ui` |
-| the Milan audio entity whose eight tones each have a frequency and a gain control | `./build-pi5-image.sh --entity audio-tones-aaf` |
-| the audio entity with AM824, AAF and CRF streams (IEEE 1722.1, not a Milan device) | `./build-pi5-image.sh --entity audio-io` |
-| the AM824 to AAF bridge | `./build-pi5-image.sh --entity am824-aaf-bridge` |
-| the bridge with the model a Mac can send audio to | `./build-pi5-image.sh --entity am824-aaf-bridge --mac-model` |
-| no entity: gPTP, the tools and the web control surface, a kind to be chosen on the card | `./build-pi5-image.sh --entity none` |
+| a tone generator: a talker with an AAF and a CRF stream, eight tones (the default) | `./scripts/build-pi5-image.sh` |
+| the Milan audio entity, an AAF and a CRF stream each way, with the model the Milan tests ran on | `./scripts/build-pi5-image.sh --entity audio-aaf` |
+| that entity for a conformance test, with no controller on the card | `./scripts/build-pi5-image.sh --entity audio-aaf --no-web-ui` |
+| the Milan audio entity whose eight tones each have a frequency and a gain control | `./scripts/build-pi5-image.sh --entity audio-tones-aaf` |
+| the audio entity with AM824, AAF and CRF streams (IEEE 1722.1, not a Milan device) | `./scripts/build-pi5-image.sh --entity audio-io` |
+| the AM824 to AAF bridge | `./scripts/build-pi5-image.sh --entity am824-aaf-bridge` |
+| the bridge with the model a Mac can send audio to | `./scripts/build-pi5-image.sh --entity am824-aaf-bridge --mac-model` |
+| no entity: gPTP, the tools and the web control surface, a kind to be chosen on the card | `./scripts/build-pi5-image.sh --entity none` |
 
 The kinds are those of `statusbar-avb-entity list` in the avb package, each
 with its configuration file in `/etc/statusbar-avb/`. `audio-aaf` and
@@ -154,7 +154,7 @@ An image holds no user unless one is asked for. Add to any line above:
 
 The user has sudo. For example, the tones entity with a login:
 
-    ./build-pi5-image.sh --entity audio-tones-aaf --user admin --ssh-key ~/.ssh/id_ed25519.pub
+    ./scripts/build-pi5-image.sh --entity audio-tones-aaf --user admin --ssh-key ~/.ssh/id_ed25519.pub
 
 ### With another name
 
@@ -162,7 +162,7 @@ The card calls itself `statusbar-<kind>-<N>` (`statusbar-aaf-bridge-<N>` for
 the bridge, `statusbar-<N>` with no entity), N from its MAC address.
 `--hostname-prefix` gives another prefix:
 
-    ./build-pi5-image.sh --entity audio-tones-aaf --hostname-prefix studio-tones
+    ./scripts/build-pi5-image.sh --entity audio-tones-aaf --hostname-prefix studio-tones
 
 ### From packages already built
 
@@ -171,24 +171,24 @@ with its linuxptp variant, and the kernel. To take the statusbar packages
 from a directory, such as the `.deb` files of a CI run (statusbar-core,
 -crypto, -audio, -avb, -avb-wireshark and -atdecc-control):
 
-    ./build-pi5-image.sh --debs /path/to/debs --entity audio-tones-aaf
+    ./scripts/build-pi5-image.sh --debs /path/to/debs --entity audio-tones-aaf
 
 That still builds linuxptp4avb, and the kernel when
 `rtkernel/variants/<variant>/out/` has none. To build nothing at all, when an
 earlier run left the gPTP packages in `deb-output/` and the kernel in its
 `out/`:
 
-    ./build-pi5-image.sh --skip-build --debs /path/to/debs --entity audio-tones-aaf
-    ./build-pi5-image.sh --skip-build --entity audio-tones-aaf      # statusbar packages from deb-output/ too
+    ./scripts/build-pi5-image.sh --skip-build --debs /path/to/debs --entity audio-tones-aaf
+    ./scripts/build-pi5-image.sh --skip-build --entity audio-tones-aaf      # statusbar packages from deb-output/ too
 
 With nothing to build, an image takes about two minutes on an Apple silicon
 Mac.
 
 ### Other sizes, kernels and places
 
-    ./build-pi5-image.sh --grow 8G                     # 8 GB of free space on the root filesystem, not 2
-    ./build-pi5-image.sh --kernel <variant>            # another entry of rtkernel/variants/
-    ./build-pi5-image.sh --output /path/to/images      # not image-output/
+    ./scripts/build-pi5-image.sh --grow 8G                     # 8 GB of free space on the root filesystem, not 2
+    ./scripts/build-pi5-image.sh --kernel <variant>            # another entry of rtkernel/variants/
+    ./scripts/build-pi5-image.sh --output /path/to/images      # not image-output/
 
 ### Then
 

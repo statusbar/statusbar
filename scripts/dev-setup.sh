@@ -4,11 +4,12 @@
 
 # Set up a development machine for this tree, or say what it still lacks.
 #
-#   ./dev-setup.sh              check: one line for each thing a developer's
-#                               machine needs, and how to get what is missing
-#   ./dev-setup.sh --install    install what can be installed, then check
-#   ./dev-setup.sh --packages   print the package install command for this
-#                               machine and do nothing
+#   ./scripts/dev-setup.sh              check: one line for each thing a
+#                                       developer's machine needs, and how to
+#                                       get what is missing
+#   ./scripts/dev-setup.sh --install    install what can be installed, then check
+#   ./scripts/dev-setup.sh --packages   print the package install command for
+#                                       this machine and do nothing
 #
 #   --skip-packages   with --install: leave the distribution packages alone
 #                     (no sudo), and do the rest
@@ -299,7 +300,7 @@ check_formatter() {
         ok "clang-format $want (the pinned version)"
     elif [ "$(local_clang_format)" = "$want" ]; then
         ok "clang-format $want in $LOCAL_BIN (the pinned version; the pre-commit hook looks there first)"
-        note "clang-format on PATH is ${found:-absent}: by hand, run CLANG_FORMAT=$LOCAL_BIN/clang-format ./reformat.sh,"
+        note "clang-format on PATH is ${found:-absent}: by hand, run CLANG_FORMAT=$LOCAL_BIN/clang-format ./scripts/reformat.sh,"
         note "  or put $LOCAL_BIN first on PATH"
     else
         lacks "clang-format $want${found:+: the one on PATH is $found}" \
@@ -360,7 +361,7 @@ check_first_build() {
         note "  cmake --build build --target statusbar-tidy-block-statements"
     else
         note "nothing built yet, so the pre-commit rules say NOT CHECKED:"
-        note "  ./local-build.sh && cmake --build build --target statusbar-tidy-block-statements"
+        note "  ./scripts/local-build.sh && cmake --build build --target statusbar-tidy-block-statements"
     fi
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dependency-aware Debian package builder for the exported statusbar trees.
 #
-# Usage: ./container-build.sh [<pkg> ...]
+# Usage: ./scripts/container-build.sh [<pkg> ...]
 #   (no arguments)   build every package
 #   <pkg> ...        build the named packages and their dependencies;
 #                    names may be given as 'core' or 'statusbar-core'

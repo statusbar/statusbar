@@ -2,10 +2,10 @@
 # Dependency-aware cross-compile builder for the statusbar Debian packages.
 # Native amd64 toolchain that cross-targets aarch64 via clang multi-target +
 # Debian multiarch :arm64 dev libs — no qemu emulation. Produces arm64
-# .debs much faster than the emulated path (./container-build.sh) but
+# .debs much faster than the emulated path (./scripts/container-build.sh) but
 # cannot run tests (binaries don't execute on the build host).
 #
-# Usage: ./container-build-cross.sh [<pkg> ...]
+# Usage: ./scripts/container-build-cross.sh [<pkg> ...]
 #   (no arguments)   build every package
 #   <pkg> ...        build the named packages and their dependencies;
 #                    names may be given as 'core' or 'statusbar-core'

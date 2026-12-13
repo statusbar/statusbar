@@ -5,7 +5,7 @@
 # from any host that has a container engine: the same compiler and libraries
 # as the packages are built with, and nothing to install on the host.
 #
-# Usage: ./container-sanitize.sh [asan|ubsan|tsan] [<cmake argument> ...]
+# Usage: ./scripts/container-sanitize.sh [asan|ubsan|tsan] [<cmake argument> ...]
 #   (no arguments)   AddressSanitizer
 #   asan             a read or write outside an object, a use after free, a leak
 #   ubsan            signed overflow, misaligned or null access, a bad shift,

@@ -5,7 +5,7 @@
 # The .img.xz in image-output/ is written to a card with Raspberry Pi Imager
 # ("Use custom") or xzcat | dd. See pi5-image/README.md.
 #
-# Usage: ./build-pi5-image.sh [options]
+# Usage: ./scripts/build-pi5-image.sh [options]
 #   --kernel <variant>  rtkernel variant (default 6.12.90-nohzfull-rt+)
 #   --entity <kind>     the AVB entity the card runs (default tone-generator;
 #                       none for no entity); on the card,

@@ -12,8 +12,8 @@ set -x
 
 # STATUSBAR_TOOLCHAIN picks the compiler: clang (default) or gcc. Same knob as
 # container-build.sh, so one name drives local and container builds alike.
-#   ./local-build.sh                          # clang + libc++, C++23
-#   STATUSBAR_TOOLCHAIN=gcc ./local-build.sh  # gcc + libstdc++, C++26
+#   ./scripts/local-build.sh                          # clang + libc++, C++23
+#   STATUSBAR_TOOLCHAIN=gcc ./scripts/local-build.sh  # gcc + libstdc++, C++26
 STATUSBAR_TOOLCHAIN="${STATUSBAR_TOOLCHAIN:-clang}"
 case "$STATUSBAR_TOOLCHAIN" in
   clang | gcc) ;;
@@ -29,7 +29,7 @@ esac
 # fails, with the stack of the fault in its output. local-build-asan.sh and
 # local-build-ubsan.sh are this knob as commands, and container-sanitize.sh
 # is the same build in the Debian builder container.
-#   STATUSBAR_SANITIZER=asan ./local-build.sh
+#   STATUSBAR_SANITIZER=asan ./scripts/local-build.sh
 STATUSBAR_SANITIZER="${STATUSBAR_SANITIZER:-}"
 case "$STATUSBAR_SANITIZER" in
   "") SANITIZER_SWITCH="" ;;

@@ -4,7 +4,7 @@
 # Fedora/RHEL-based host, or plain .tar.gz archives (CPack's TGZ generator)
 # on any host, macOS included.
 #
-# Usage: ./local-build-packages.sh [--install-prereqs] [--clean] [<pkg> ...]
+# Usage: ./scripts/local-build-packages.sh [--install-prereqs] [--clean] [<pkg> ...]
 #   (no package)       build every package
 #   <pkg> ...          build the named packages and their dependencies;
 #                      names may be given as 'core' or 'statusbar-core'

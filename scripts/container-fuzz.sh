@@ -2,7 +2,7 @@
 # Build the named packages inside a Debian container with libFuzzer enabled,
 # then run their fuzz-all campaigns (per-fuzzer libFuzzer with bounded budget).
 #
-# Usage: ./container-fuzz.sh [<pkg> ...]
+# Usage: ./scripts/container-fuzz.sh [<pkg> ...]
 #   (no arguments)   fuzz every package that defines fuzzers
 #   <pkg> ...        fuzz the named packages; names may be 'avb' or
 #                    'statusbar-avb'. Packages without fuzzers are skipped
@@ -133,7 +133,7 @@ fuzz_one() {
   done
   if [ -n "$missing" ]; then
     echo "error: dependencies of '$pkg' are not built:$missing" >&2
-    echo "       run ./container-build.sh $pkg to build them first." >&2
+    echo "       run ./scripts/container-build.sh $pkg to build them first." >&2
     return 1
   fi
 

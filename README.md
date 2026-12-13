@@ -14,10 +14,10 @@ command-line entities and controllers, .deb, .rpm and .tar.gz packages, and an
 SD-card image that boots a Raspberry Pi 5 into a working AVB node.
 
 - Build and test: `git clone --recursive https://codeberg.org/statusbar/statusbar.git`,
-  then `./local-build.sh` (Clang and libc++; `./local-build-gcc.sh` for GCC
+  then `./scripts/local-build.sh` (Clang and libc++; `./scripts/local-build-gcc.sh` for GCC
   and libstdc++).
-- Packages: `./container-build.sh`.
-- Raspberry Pi 5 image: `./build-pi5-image.sh`.
+- Packages: `./scripts/container-build.sh`.
+- Raspberry Pi 5 image: `./scripts/build-pi5-image.sh`.
 
 Read next: [Building](#building), [pi5-image/README.md](pi5-image/README.md),
 the release notes in [docs/releases/](docs/releases/), and each submodule's
@@ -34,8 +34,8 @@ Everything here also lives under
 
 Start here. This umbrella is the entry point — it pulls in every library and
 tool as a submodule and builds them as one project. Clang with libc++ is the
-default toolchain, and `local-build.sh` applies it automatically; GCC with
-libstdc++ builds too (`./local-build-gcc.sh`). See
+default toolchain, and `scripts/local-build.sh` applies it automatically; GCC with
+libstdc++ builds too (`./scripts/local-build-gcc.sh`). See
 [Prerequisites](#prerequisites) to install them.
 
 ```sh
@@ -44,25 +44,25 @@ git clone --recursive https://codeberg.org/statusbar/statusbar.git
 cd statusbar
 
 # Build every library + run the full test suite (into ./build)
-./local-build.sh
+./scripts/local-build.sh
 
 # The same build and tests under a sanitizer, each in its own build dir
-./local-build-asan.sh                       # AddressSanitizer, into ./build-asan
-./local-build-ubsan.sh                      # UndefinedBehaviorSanitizer, into ./build-ubsan
-STATUSBAR_SANITIZER=tsan ./local-build.sh   # ThreadSanitizer, into ./build-tsan
-./container-sanitize.sh asan                # on Linux, in the Debian builder container
+./scripts/local-build-asan.sh                       # AddressSanitizer, into ./build-asan
+./scripts/local-build-ubsan.sh                      # UndefinedBehaviorSanitizer, into ./build-ubsan
+STATUSBAR_SANITIZER=tsan ./scripts/local-build.sh   # ThreadSanitizer, into ./build-tsan
+./scripts/container-sanitize.sh asan                # on Linux, in the Debian builder container
 
 # Fuzzing (Linux; libFuzzer is on by default with Clang)
-BUILD_DIR=build-fuzz ./local-build.sh -DENABLE_FUZZING=ON
+BUILD_DIR=build-fuzz ./scripts/local-build.sh -DENABLE_FUZZING=ON
 cmake --build build-fuzz --target fuzz-smoke   # run each *_fuzzer once
 cmake --build build-fuzz --target fuzz-all     # ~30s-per-fuzzer campaign
 
 # Code coverage (HTML report under build-cov/)
-BUILD_DIR=build-cov ./local-build.sh -DENABLE_COVERAGE=ON
+BUILD_DIR=build-cov ./scripts/local-build.sh -DENABLE_COVERAGE=ON
 cmake --build build-cov --target coverage-html
 
 # Format the whole tree (use --check in CI)
-./reformat.sh
+./scripts/reformat.sh
 ```
 
 Everything above is expanded — prerequisites, IDE setup, Debian packaging — in
@@ -145,6 +145,12 @@ single aggregate CMake project, so you can open the umbrella as one project in
 your IDE. The build uses Clang with libc++; the bundled toolchain file picks the
 compiler up automatically.
 
+The umbrella's own scripts are in `scripts/`: the builds, the package and
+container builds, the image build, the formatter, the hook installer and the
+machine setup. Each finds the repository from where it is, so it runs the
+same from any directory. Up to 3.2.0 they sat in the top directory, under
+the same names.
+
 > **The toolchain file is required.** `cmake/toolchain-clang.cmake` defines the
 > shared build helpers (fuzzing, coverage, clang-tidy, sanitizers). A plain
 > `cmake -S .` without it will fail with `Unknown CMake command
@@ -155,16 +161,16 @@ compiler up automatically.
 - **macOS:** Homebrew LLVM (`brew install llvm`) for Clang + libc++, plus
   `brew install cmake ninja`. Linux-only components (AF_XDP, BPF) are compiled
   out automatically.
-- **GCC:** `./local-build-gcc.sh` (or `STATUSBAR_TOOLCHAIN=gcc`) builds with
+- **GCC:** `./scripts/local-build-gcc.sh` (or `STATUSBAR_TOOLCHAIN=gcc`) builds with
   GCC and libstdc++. That toolchain builds C++26 and needs GCC 15 or newer;
   with GCC 14, add `-DSTATUSBAR_CXX_STANDARD=23`.
 - **Debian, Ubuntu, Raspberry Pi OS, Fedora:** one script installs the
   distribution's toolchain and development libraries, the pinned
   clang-format and the git hooks, and says what a machine still lacks:
   ```sh
-  ./dev-setup.sh --install      # sudo apt-get or sudo dnf, then the rest
-  ./dev-setup.sh                # check: ok / MISSING, and how to fix it
-  ./dev-setup.sh --packages     # only print the package install command
+  ./scripts/dev-setup.sh --install      # sudo apt-get or sudo dnf, then the rest
+  ./scripts/dev-setup.sh                # check: ok / MISSING, and how to fix it
+  ./scripts/dev-setup.sh --packages     # only print the package install command
   ```
   [docs/DEVELOPER_SETUP.md](docs/DEVELOPER_SETUP.md) goes through each step:
   packages, formatter, hooks, git identity, the first build and the
@@ -173,11 +179,11 @@ compiler up automatically.
 ### Quick build
 
 ```sh
-./local-build.sh            # configure + build + both test runs, into ./build
-BUILD_DIR=build-rel ./local-build.sh -DCMAKE_BUILD_TYPE=Release
+./scripts/local-build.sh            # configure + build + both test runs, into ./build
+BUILD_DIR=build-rel ./scripts/local-build.sh -DCMAKE_BUILD_TYPE=Release
 ```
 
-`local-build.sh` is a thin wrapper around:
+`scripts/local-build.sh` is a thin wrapper around:
 
 ```sh
 cmake -G Ninja -B build -S . --toolchain cmake/toolchain-clang.cmake
@@ -194,11 +200,11 @@ failure in either fails it; that is what `local-build.sh` does, and so CI.
 The functional run has its own switch, for a host that cannot run them:
 
 ```sh
-STATUSBAR_SKIP_FUNCTIONAL_TESTS=1 ./local-build.sh   # unit tests only
+STATUSBAR_SKIP_FUNCTIONAL_TESTS=1 ./scripts/local-build.sh   # unit tests only
 ```
 
-`./install-hooks.sh` installs a pre-commit hook for formatting and the house
-rules (`./dev-setup.sh --install` runs it). `./install-hooks.sh --functional` adds the functional tests to it, for
+`./scripts/install-hooks.sh` installs a pre-commit hook for formatting and the house
+rules (`./scripts/dev-setup.sh --install` runs it). `./scripts/install-hooks.sh --functional` adds the functional tests to it, for
 the repository being committed to, when the staged change touches C++ or
 CMake and that repository has a configured build directory. That step is off
 unless asked for.
@@ -215,9 +221,9 @@ fault in its output.
 
 | Sanitizer | Finds | One command | Build directory |
 | --- | --- | --- | --- |
-| AddressSanitizer | a read or write outside an object, a use after free, a leak (Linux) | `./local-build-asan.sh` | `build-asan` |
-| UndefinedBehaviorSanitizer | signed overflow, a misaligned or null access, a shift out of range, an enum or bool with no valid value | `./local-build-ubsan.sh` | `build-ubsan` |
-| ThreadSanitizer | a data race between two threads | `STATUSBAR_SANITIZER=tsan ./local-build.sh` | `build-tsan` |
+| AddressSanitizer | a read or write outside an object, a use after free, a leak (Linux) | `./scripts/local-build-asan.sh` | `build-asan` |
+| UndefinedBehaviorSanitizer | signed overflow, a misaligned or null access, a shift out of range, an enum or bool with no valid value | `./scripts/local-build-ubsan.sh` | `build-ubsan` |
+| ThreadSanitizer | a data race between two threads | `STATUSBAR_SANITIZER=tsan ./scripts/local-build.sh` | `build-tsan` |
 
 The two wrappers are `local-build.sh` with `STATUSBAR_SANITIZER` set, so
 every knob of `local-build.sh` applies: `STATUSBAR_TOOLCHAIN=gcc`,
@@ -228,8 +234,8 @@ On Linux from any host with a container engine, in the image the packages
 are built in:
 
 ```sh
-./container-sanitize.sh          # asan
-./container-sanitize.sh ubsan
+./scripts/container-sanitize.sh          # asan
+./scripts/container-sanitize.sh ubsan
 ```
 
 It runs the unit tests; `STATUSBAR_SKIP_FUNCTIONAL_TESTS=0` adds the
@@ -275,7 +281,7 @@ containerized campaigns (Debian + libc++), use the wrapper instead — see
 [Debian packages](#debian-packages) below:
 
 ```sh
-./container-fuzz.sh            # all fuzzers; FUZZ_DURATION=60 ./container-fuzz.sh avb to tune
+./scripts/container-fuzz.sh            # all fuzzers; FUZZ_DURATION=60 ./scripts/container-fuzz.sh avb to tune
 ```
 
 ### IDE setup
@@ -312,15 +318,15 @@ Reproducible `.deb` builds for each library run in a Debian container (needs
 `podman` or `docker`):
 
 ```sh
-./container-build.sh             # build every package's .deb into deb-output/
-./container-build.sh avb         # build avb and its dependencies only
-./container-build-cross.sh       # cross-compile arm64 .debs (no qemu, no tests)
-./container-fuzz.sh              # run the libFuzzer campaigns (core, crypto, audio, avb)
+./scripts/container-build.sh             # build every package's .deb into deb-output/
+./scripts/container-build.sh avb         # build avb and its dependencies only
+./scripts/container-build-cross.sh       # cross-compile arm64 .debs (no qemu, no tests)
+./scripts/container-fuzz.sh              # run the libFuzzer campaigns (core, crypto, audio, avb)
 ```
 
 On a Debian- or Fedora/RHEL-based machine the same packages can be built
-natively, for that machine, with no container at all. `local-build-debs.sh`
-and `local-build-rpms.sh` (one script, `local-build-packages.sh`, with the
+natively, for that machine, with no container at all. `scripts/local-build-debs.sh`
+and `scripts/local-build-rpms.sh` (one script, `scripts/local-build-packages.sh`, with the
 format fixed) walk the packages in dependency order, stage each one's install
 under `build-debs/stage/` (or `build-rpms/stage/`) so the next package's
 `find_package()` finds it, and write the packages to `deb-output-local/` or
@@ -331,17 +337,17 @@ libraries. A package that opts out of RPMs (`NO_RPM`, e.g. a private
 DEB-only extension) is skipped by the rpm build.
 
 ```sh
-./local-build-debs.sh --install-prereqs   # Debian: first time, install the prerequisites
-./local-build-debs.sh                     # Debian: build every package's .deb natively
-./local-build-rpms.sh                     # Fedora/RHEL: build every package's .rpm natively
-./local-build-debs.sh avb                 # avb and its dependencies only
-STATUSBAR_TOOLCHAIN=gcc ./local-build-debs.sh   # gcc/libstdc++ instead of clang/libc++
-./local-build-tgz.sh                      # .tar.gz archives, no package tooling (macOS too)
+./scripts/local-build-debs.sh --install-prereqs   # Debian: first time, install the prerequisites
+./scripts/local-build-debs.sh                     # Debian: build every package's .deb natively
+./scripts/local-build-rpms.sh                     # Fedora/RHEL: build every package's .rpm natively
+./scripts/local-build-debs.sh avb                 # avb and its dependencies only
+STATUSBAR_TOOLCHAIN=gcc ./scripts/local-build-debs.sh   # gcc/libstdc++ instead of clang/libc++
+./scripts/local-build-tgz.sh                      # .tar.gz archives, no package tooling (macOS too)
 ```
 
 ### Raspberry Pi 5 image
 
-`./build-pi5-image.sh` builds an SD-card image that boots a Raspberry Pi 5
+`./scripts/build-pi5-image.sh` builds an SD-card image that boots a Raspberry Pi 5
 into a working AVB node: Raspberry Pi OS Lite with the realtime kernel from
 `rtkernel/`, `ptp4l` from `linuxptp4avb/`, the statusbar runtime packages
 (atdecc-control's among them, so the web UI is served on port 80) and one AVB
@@ -349,12 +355,12 @@ entity chosen with `--entity`. It runs in a container and needs `podman`.
 For example:
 
 ```sh
-./build-pi5-image.sh                                  # a tone generator (the default)
-./build-pi5-image.sh --entity audio-aaf --no-web-ui   # the Milan audio entity, for a conformance test
-./build-pi5-image.sh --entity audio-tones-aaf --user admin --ssh-key ~/.ssh/id_ed25519.pub
+./scripts/build-pi5-image.sh                                  # a tone generator (the default)
+./scripts/build-pi5-image.sh --entity audio-aaf --no-web-ui   # the Milan audio entity, for a conformance test
+./scripts/build-pi5-image.sh --entity audio-tones-aaf --user admin --ssh-key ~/.ssh/id_ed25519.pub
                                                       # the Milan audio entity with tone controls, and a login
-./build-pi5-image.sh --entity am824-aaf-bridge --mac-model   # the AM824 to AAF bridge, for a Mac
-./build-pi5-image.sh --skip-build --debs /path/to/debs --entity audio-tones-aaf   # from packages already built
+./scripts/build-pi5-image.sh --entity am824-aaf-bridge --mac-model   # the AM824 to AAF bridge, for a Mac
+./scripts/build-pi5-image.sh --skip-build --debs /path/to/debs --entity audio-tones-aaf   # from packages already built
 ```
 
 [pi5-image/README.md](pi5-image/README.md) has a command line for every kind
@@ -364,8 +370,8 @@ it.
 ### Formatting
 
 ```sh
-./reformat.sh                    # format all packages in place
-./reformat.sh --check           # CI mode: non-zero exit if anything would change
+./scripts/reformat.sh                    # format all packages in place
+./scripts/reformat.sh --check           # CI mode: non-zero exit if anything would change
 ```
 
 ## Documentation

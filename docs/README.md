@@ -11,7 +11,8 @@ a whole.
 
 [DEVELOPER_SETUP.md](DEVELOPER_SETUP.md): what a Debian, Ubuntu, Fedora or
 macOS machine needs to build the tree, run its tests and make a commit CI
-will take, and the script that installs and checks it (`dev-setup.sh`).
+will take, and the script that installs and checks it
+(`scripts/dev-setup.sh`).
 
 ## Raspberry Pi 5 image
 
