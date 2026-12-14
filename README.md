@@ -378,6 +378,8 @@ it.
 
 - Each submodule's README opens with what it is, how to build it and where to
   read next; its `docs/` folder has a page per module or tool.
+- [docs/HOWTO_NEW_AVB_ENTITY.md](docs/HOWTO_NEW_AVB_ENTITY.md) goes step by
+  step from a JSON entity model to a running AVB entity.
 - [docs/releases/](docs/releases/) has the release notes for every release,
   for the whole stack. They live only here.
 - [docs/history/](docs/history/) keeps finished reports for the record.

@@ -14,6 +14,13 @@ macOS machine needs to build the tree, run its tests and make a commit CI
 will take, and the script that installs and checks it
 (`scripts/dev-setup.sh`).
 
+## Making a new AVB entity
+
+[HOWTO_NEW_AVB_ENTITY.md](HOWTO_NEW_AVB_ENTITY.md): step by step, from a JSON
+model to a compiled blob, to the program that serves it, to a running entity
+on Linux, a Raspberry Pi 5 or a Zephyr board, and the controller commands that
+check it.
+
 ## Raspberry Pi 5 image
 
 [../pi5-image/README.md](../pi5-image/README.md), beside the scripts it
