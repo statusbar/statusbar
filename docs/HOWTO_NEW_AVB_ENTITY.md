@@ -39,6 +39,7 @@ want:
 | `audio-aaf.json` | Milan audio entity, 96 kHz: an AAF and a CRF stream each way |
 | `audio-tones-aaf.json` | the same with eight tones, each with frequency, gain and mute controls |
 | `audio-tones-aaf-48k.json` | the tones model at 48 kHz, for a board that has no time for 96 kHz |
+| `audio-tones-aaf-48k-mac.json` | the same with one AAF input, its channels mapped statically as a Mac needs them; the NUCLEO board's default |
 | `tone-aaf-crf.json` | a talker only: AAF and CRF out |
 | `crf-generator.json` | a media clock reference: one CRF stream out |
 
@@ -333,7 +334,7 @@ The board runs the same tones entity, built for Zephyr by
 - The app drives the Ethernet MAC from its own loop, with Zephyr's
   networking turned off (`CONFIG_NETWORKING=n` in its `prj.conf`).
 - The model is linked into flash. `APP_MODEL_BIN` names the blob, and it
-  defaults to avb's tones model.
+  defaults to `audio-tones-aaf-48k-mac`.
 
 Set up a Zephyr workspace once with `zephyr/examples/setup.sh`. Then:
 
@@ -350,15 +351,15 @@ west flash -r openocd -d build-tones
   `-DSTATUSBAR_AVB=` and `-DSTATUSBAR_AUDIO=`.
 - **Flashing:** pass `-r openocd`. The board's default runner is ST's
   programmer.
-- **Size:** `west build` prints the flash and RAM used. With the model above
-  it was 523,628 B of flash and 317,380 B of RAM.
+- **Size:** `west build` prints the flash and RAM used. With the default
+  model it was 524,572 B of flash and 293,316 B of RAM.
 
 Size the board build to the model:
 
 - **`STATUSBAR_MAX_ENTITY_STREAMS`** (default 5): at least the model's
   streams in and out.
-- **`APP_ENTITY_ROOM_BYTES`** (default 229,376): the RAM the entity is built
-  in. The console says how much was used at boot:
+- **`APP_ENTITY_ROOM_BYTES`** (default 196,608): the RAM the entity is built
+  in. A model with two AAF inputs needs 229,376. The console says how much was used at boot:
   `entity: made, <n> of <m> bytes of its room taken`. If it says
   `entity: not made`, raise it.
 - **`NUCLEO_HSE_MHZ`**: leave it at 8 unless the ST-LINK's clock output has
