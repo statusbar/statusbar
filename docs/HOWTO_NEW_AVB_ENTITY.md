@@ -88,6 +88,8 @@ Two IDs are not in the model:
   version and the Milan profile. A change to the model gives a new ID, and a
   controller then reads the model again. To keep one ID, set
   `--entity.model_id`, or `[entity] model_id` in the tool's TOML file.
+  The JSON model cannot carry it: json2bin refuses a model with
+  `entity.model_id`.
 
 The `firmware` field holds `${version}`, which the compiler fills in (step 3).
 
@@ -136,9 +138,13 @@ statusbar-descriptor-storage my_tones_48k.bin                 # the C++ reader t
 ```
 
 The two readers should list the same descriptors with the same sizes.
-`descriptor_storage_cross_check.py` compares them automatically, but only
-for `simple_stereo.json`. For your own model, compare the two listings by
-eye.
+`descriptor_storage_cross_check.py` compares them for you:
+
+```sh
+python3 python/aemxml/descriptor_storage_cross_check.py \
+    --tool "$(command -v statusbar-descriptor-storage)" \
+    --set version=4.1.0 examples/my-tones-48k.json
+```
 
 To hand the model to another controller, convert it to AEMXML:
 
@@ -148,8 +154,8 @@ python3 python/aemxml/aemxml_tool.py json2xml examples/my-tones-48k.json my_tone
 
 AEMXML carries no control values: a control's minimum, maximum, step,
 default and unit are lost. `aemxml_tool.py validate` checks an AEMXML file
-against the XSD and needs the `lxml` Python package. Without it, it stops
-with a traceback.
+against the XSD and needs the `lxml` Python package. Without it, it says so
+in one line and exits with status 2.
 
 **Versioning.** `--set version=` stamps the `firmware` field. The package
 build stamps the package version. A different version gives a different
@@ -415,7 +421,7 @@ Common failures:
 |---|---|
 | `verify_models.py` says `not a Milan model` | a rule in the message: a missing CRF input, a channel list without `up_to`, a `maps` on an input port |
 | the entity does not appear in `list` | no link, or the program lacks `CAP_NET_RAW` |
-| a controller shows an old model | the model ID did not change; set a new `model_id`, or let it be derived |
+| a controller shows an old model | the model ID did not change; set a new `[entity] model_id` in the TOML file, or remove it so the ID is derived |
 | a stream connects and no audio flows | gPTP not synchronized, a format the listener does not list, or the talker's gate waiting for a listener |
 | `LATE_TIMESTAMP` climbs | the listener's presentation time has passed when the frame arrives: a loaded machine or a too-short `buffer_length` |
 | the board prints `entity: not made` | `APP_ENTITY_ROOM_BYTES` or `STATUSBAR_MAX_ENTITY_STREAMS` too small for the model |

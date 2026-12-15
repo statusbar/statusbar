@@ -89,7 +89,7 @@ manifest names where it came from instead of a tree that may have moved since.
 | Option | Meaning |
 | --- | --- |
 | `--kernel <variant>` | another `rtkernel/variants/` entry |
-| `--entity <kind>` | the AVB entity the card runs: a kind from `statusbar-avb-entity list` (`audio-io`, `audio-aaf`, `audio-tones-aaf`, `tone-generator`, `am824-aaf-bridge`), or `none` (default `tone-generator`) |
+| `--entity <kind>` | the AVB entity the card runs: a kind from `statusbar-avb-entity list` (`audio-io`, `audio-aaf`, `audio-tones-aaf`, `tones`, `tone-generator`, `am824-aaf-bridge`), or `none` (default `tone-generator`) |
 | `--debs <dir>` | take the statusbar packages from `<dir>` (for example a CI run's) instead of building them |
 | `--skip-build` | build nothing; use `deb-output/` and the kernel already in `rtkernel/variants/<variant>/out/` |
 | `--hostname-prefix <p>` | the card names itself `<p>-<N>` (default from the entity kind) |
@@ -124,15 +124,16 @@ One line builds one image. Run them from the top of this repository.
 | the Milan audio entity, an AAF and a CRF stream each way, with the model the Milan tests ran on | `./scripts/build-pi5-image.sh --entity audio-aaf` |
 | that entity for a conformance test, with no controller on the card | `./scripts/build-pi5-image.sh --entity audio-aaf --no-web-ui` |
 | the Milan audio entity whose eight tones each have a frequency and a gain control | `./scripts/build-pi5-image.sh --entity audio-tones-aaf` |
+| the tones entity: the same model and controls, its two AAF inputs mixed into its tones, for a card with no audio of its own | `./scripts/build-pi5-image.sh --entity tones` |
 | the audio entity with AM824, AAF and CRF streams (IEEE 1722.1, not a Milan device) | `./scripts/build-pi5-image.sh --entity audio-io` |
 | the AM824 to AAF bridge | `./scripts/build-pi5-image.sh --entity am824-aaf-bridge` |
 | the bridge with the model a Mac can send audio to | `./scripts/build-pi5-image.sh --entity am824-aaf-bridge --mac-model` |
 | no entity: gPTP, the tools and the web control surface, a kind to be chosen on the card | `./scripts/build-pi5-image.sh --entity none` |
 
 The kinds are those of `statusbar-avb-entity list` in the avb package, each
-with its configuration file in `/etc/statusbar-avb/`. `audio-aaf` and
-`audio-tones-aaf` are Milan devices as shipped. Another kind becomes one on
-the card: add
+with its configuration file in `/etc/statusbar-avb/`. `audio-aaf`,
+`audio-tones-aaf` and `tones` are Milan devices as shipped. Another kind
+becomes one on the card: add
 
     [entity]
     milan = true
