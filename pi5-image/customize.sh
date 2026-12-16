@@ -394,6 +394,18 @@ write_manifest() {
     } > "$WORK/manifest.txt"
 }
 
+# A deleted file's contents stay in the free blocks: the packages, and the
+# borrowed resolv.conf with the name of the builder's own network. Empty them,
+# so the image holds only what is in its files.
+empty_free_space() {
+    log "emptying the free space"
+    sync
+    fstrim "$ROOT_MNT" 2> /dev/null && return 0
+    dd if=/dev/zero of="$ROOT_MNT/zero-fill" bs=4M 2> /dev/null || true  # ends when the partition is full
+    sync
+    rm -f "$ROOT_MNT/zero-fill"
+}
+
 unmount_image() {
     local m
     for m in dev/pts dev proc sys boot/firmware ""; do
@@ -431,6 +443,7 @@ tidy
 return_resolver
 verify
 write_manifest
+empty_free_space
 unmount_image
 compress
 log "done: /out/$OUTPUT_NAME.img.xz"
