@@ -302,18 +302,16 @@ add_wifi() {
 EOF
 }
 
-# The bridge's Mac-compatible model and its own model ID, as the comments in its
-# configuration file describe: the two settings uncommented.
+# The bridge's Mac-compatible model, as the comments in its configuration file
+# describe: the one setting uncommented. The entity derives its model ID from
+# the model it loads, so none is set here.
 BRIDGE_TOML=/etc/statusbar-avb/am824-aaf-bridge.toml
 MAC_BLOB=/usr/local/share/statusbar-avb/entity_am824_aaf_bridge_mac.bin
-MAC_MODEL_ID=70:b3:d5:ff:fe:ed:c0:05
 select_mac_model() {
     log "the bridge's Mac-compatible model"
     local f="$ROOT_MNT$BRIDGE_TOML"
     [ -f "$ROOT_MNT$MAC_BLOB" ] || die "$MAC_BLOB is not in the statusbar-avb package"
-    sed -i -e "s|^# descriptor-storage = \"$MAC_BLOB\"|descriptor-storage = \"$MAC_BLOB\"|" \
-        -e 's|^# \[entity\]$|[entity]|' \
-        -e "s|^# model_id = \"$MAC_MODEL_ID\"|model_id = \"$MAC_MODEL_ID\"|" "$f"
+    sed -i "s|^# descriptor-storage = \"$MAC_BLOB\"|descriptor-storage = \"$MAC_BLOB\"|" "$f"
 }
 
 # The user goes in cloud-init's user-data on the boot partition, where Raspberry
@@ -412,8 +410,7 @@ verify_node() {
     fi
     if [ "$MAC_MODEL" = 1 ]; then
         grep -qx "descriptor-storage = \"$MAC_BLOB\"" "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML does not select the Mac-compatible model"
-        grep -qx "model_id = \"$MAC_MODEL_ID\"" "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML does not set the Mac-compatible model ID"
-        grep -qx '\[entity\]' "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML has no [entity] table"
+        ! grep -q '^model_id' "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML sets a model ID, which would stand in place of the Mac-compatible model's own"
     fi
     if [ "$TEMPLATE" = 1 ]; then verify_template; fi
     if [ -n "$NODE_USER" ]; then
@@ -492,7 +489,7 @@ write_manifest() {
             echo "wifi: off until network-config on the boot partition names a country and a network"
         fi
         if [ "$WEB_UI" = 1 ]; then echo "web ui: statusbar-widget-bridge, ATDECC on eth0, http port 80 on every interface"; else echo "web ui: none"; fi
-        if [ "$MAC_MODEL" = 1 ]; then echo "model: the bridge's Mac-compatible model ($MAC_BLOB, model ID $MAC_MODEL_ID)"; fi
+        if [ "$MAC_MODEL" = 1 ]; then echo "model: the bridge's Mac-compatible model ($MAC_BLOB)"; fi
         if [ "$TEMPLATE" = 1 ]; then echo "template: user-data and network-config on the boot partition are to be filled in; SSH on, keys only"; fi
         echo "user: ${NODE_USER:-none}${NODE_USER:+ (SSH on${NODE_SSH_KEY:+, key}${NODE_PASSWORD:+, password})}"
     } > "$WORK/manifest.txt"
