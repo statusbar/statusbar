@@ -1,12 +1,15 @@
-# Written by build-pi5-image.sh. cloud-init hands this netplan configuration to
-# NetworkManager at first boot (and only then): eth0 takes an IPv4 address by
-# DHCP and IPv6 by router advertisement and DHCPv6, with its IPv6 link-local
-# address always. While no DHCP server answers, as on a cable straight to a
-# computer, eth0 also takes an IPv4 link-local address (169.254/16): that comes
-# from /etc/NetworkManager/conf.d/50-statusbar-eth0.conf, because a netplan
-# setting for it does not survive NetworkManager's netplan round trip. avahi
-# publishes the host as <hostname>.local on both. Edit before first boot to
-# change it (Wi-Fi goes under "wifis:"; see https://netplan.io/reference).
+## The network: Wi-Fi and Ethernet.
+##
+## This file is read once, at the first boot. Edit it on the card before then,
+## in a plain text editor, with spaces and not tabs.
+##
+##   ## starts an explanation: leave these lines alone.
+##   #  starts a setting that is off: take the one # away to turn it on, and
+##      leave the spaces after it as they are.
+##
+## ETHERNET is the AVB network, and needs no change. It takes an address from a
+## router, or gives itself one (169.254.x.y) on a cable straight to a computer.
+## (That fallback is in /etc/NetworkManager/conf.d/50-statusbar-eth0.conf.)
 network:
   version: 2
   ethernets:
@@ -15,3 +18,36 @@ network:
       dhcp4: true
       dhcp6: true
       optional: true
+
+## WI-FI is off until you turn it on here:
+##
+##   1. Take the # away from the start of all ten lines below.
+##   2. Put your country's two-letter code in place of US (CA, GB, DE, JP ...).
+##      The radio stays off without it.
+##   3. Put your network's name and password in place of YOUR-NETWORK and
+##      YOUR-PASSWORD. Keep the quotes. If either has a " or a \ in it, put
+##      a \ in front of that character.
+##
+## The network must accept WPA2 with a password, as most home networks do. The
+## lines must line up with "ethernets:" above when you are done:
+##
+##     network:
+##       ethernets:
+##         eth0:
+##       wifis:
+##         wlan0:
+##
+## The password stays on the card, for those who can log in as administrator to
+## read: in this file, in NetworkManager's settings and in what the first boot
+## left in /var/log/cloud-init.log and /var/lib/cloud. Keep the card as you would
+## the password.
+#  wifis:
+#    wlan0:
+#      renderer: NetworkManager
+#      dhcp4: true
+#      dhcp6: true
+#      optional: true
+#      regulatory-domain: "US"
+#      access-points:
+#        "YOUR-NETWORK":
+#          password: "YOUR-PASSWORD"

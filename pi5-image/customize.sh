@@ -12,13 +12,20 @@
 # arguments appended to the base cmdline.txt), ENTITY (the entity kind the card
 # runs, or none), HOSTNAME_PREFIX (the card names itself <prefix>-<N>), WEB_UI
 # (1: run the web control surface), and NODE_USER, NODE_PASSWORD, NODE_SSH_KEY
-# (a user made at first boot; empty for none).
+# (a user made at first boot; empty for none), WIFI_SSID and WIFI_COUNTRY (the
+# Wi-Fi network the card joins; empty for none), and TEMPLATE (1: an image to
+# hand on, set up by files on its boot partition).
+#
+# stdin: the Wi-Fi network's password, when WIFI_SSID names one.
 set -euo pipefail
 
 : "${BASE_NAME:?}" "${OUTPUT_NAME:?}" "${GROW:?}" "${KVER:?}" "${CMDLINE_ADD:?}" "${ENTITY:?}"
 : "${HOSTNAME_PREFIX:?}" "${WEB_UI:?}"
 NODE_USER="${NODE_USER:-}" NODE_PASSWORD="${NODE_PASSWORD:-}" NODE_SSH_KEY="${NODE_SSH_KEY:-}"
-MAC_MODEL="${MAC_MODEL:-0}"
+MAC_MODEL="${MAC_MODEL:-0}" TEMPLATE="${TEMPLATE:-0}"
+WIFI_SSID="${WIFI_SSID:-}" WIFI_COUNTRY="${WIFI_COUNTRY:-}" WIFI_PASSWORD=""
+[ -z "$WIFI_SSID" ] || WIFI_PASSWORD=$(cat)
+exec < /dev/null
 
 WORK=/var/tmp/pi5-image
 IMG="$WORK/$OUTPUT_NAME.img"
@@ -219,6 +226,7 @@ configure_node() {
     install -m 0644 /pi5/statusbar-hostname.service "$ROOT_MNT/etc/systemd/system/"
     in_root systemctl enable statusbar-hostname.service
     install -m 0644 /pi5/network-config "$ROOT_MNT/boot/firmware/network-config"
+    if [ -n "$WIFI_SSID" ]; then add_wifi; fi
     # The IPv4 link-local fallback and the DHCP timeout, as eth0 defaults: see the file.
     install -m 0644 /pi5/statusbar-eth0.nm.conf "$ROOT_MNT/etc/NetworkManager/conf.d/50-statusbar-eth0.conf"
     # NetworkManager-wait-online times out where eth0 has only link-local
@@ -236,6 +244,58 @@ configure_node() {
     fi
     [ "$MAC_MODEL" = 0 ] || select_mac_model
     add_user
+    if [ "$TEMPLATE" = 1 ]; then add_template; fi
+}
+
+turn_ssh_on() {
+    in_root systemctl enable ssh.service
+    install -m 0644 /pi5/ssh.avahi.service "$ROOT_MNT/etc/avahi/services/ssh.service"
+}
+
+# What the next person fills in, on the boot partition. SSH is on and takes keys
+# only, so nobody gets in until they name a user and a key there.
+add_template() {
+    log "template: user-data and README.txt to fill in, SSH on"
+    install -m 0644 /pi5/template-user-data "$ROOT_MNT/boot/firmware/user-data"
+    install -m 0644 /pi5/template-README.txt "$ROOT_MNT/boot/firmware/README.txt"
+    turn_ssh_on
+}
+
+# The key WPA makes from the password and the network's name, as 64 hex digits,
+# so the password itself is not on the card. A password of 64 hex digits is the
+# key already.
+wifi_key() {
+    printf '%s' "$WIFI_PASSWORD" | in_root python3 -c '
+import hashlib, os, re, sys
+password = sys.stdin.buffer.read()
+if re.fullmatch(rb"[0-9A-Fa-f]{64}", password):
+    print(password.decode().lower())
+else:
+    print(hashlib.pbkdf2_hmac("sha1", password, os.fsencode(sys.argv[1]), 4096, 32).hex())
+' "$WIFI_SSID"
+}
+
+# Raspberry Pi OS keeps the radio off until a country is set. Its netplan sets
+# the one that regulatory-domain names, at the first boot: it runs raspi-config,
+# which puts the country on the kernel command line and turns Wi-Fi on for good.
+add_wifi() {
+    log "Wi-Fi network $WIFI_SSID, country $WIFI_COUNTRY"
+    local fw="$ROOT_MNT/boot/firmware" key ssid
+    grep -q "^${WIFI_COUNTRY}[[:space:]]" "$ROOT_MNT/usr/share/zoneinfo/iso3166.tab" || die "$WIFI_COUNTRY is not a country code"
+    key=$(wifi_key)
+    ssid=$(printf '%s' "$WIFI_SSID" | sed 's/[\\"]/\\&/g')
+    cat >> "$fw/network-config" <<EOF
+  wifis:
+    wlan0:
+      renderer: NetworkManager
+      dhcp4: true
+      dhcp6: true
+      optional: true
+      regulatory-domain: "$WIFI_COUNTRY"
+      access-points:
+        "$ssid":
+          password: "$key"
+EOF
 }
 
 # The bridge's Mac-compatible model and its own model ID, as the comments in its
@@ -286,8 +346,7 @@ add_user() {
         fi
         if [ -n "$hash" ]; then echo "ssh_pwauth: true"; else echo "ssh_pwauth: false"; fi
     } > "$ROOT_MNT/boot/firmware/user-data"
-    in_root systemctl enable ssh.service
-    install -m 0644 /pi5/ssh.avahi.service "$ROOT_MNT/etc/avahi/services/ssh.service"
+    turn_ssh_on
 }
 
 tidy() {
@@ -335,7 +394,11 @@ verify_node() {
     # It runs before cloud-init-local.service, so it must be an early-boot unit.
     grep -qx 'DefaultDependencies=no' "$ROOT_MNT/etc/systemd/system/statusbar-hostname.service" || die "statusbar-hostname.service would make an ordering cycle with cloud-init"
     [ -L "$ROOT_MNT/etc/systemd/system/sysinit.target.wants/statusbar-hostname.service" ] || die "statusbar-hostname.service is not wanted by sysinit.target"
-    cmp -s /pi5/network-config "$fw/network-config" || die "network-config on the boot partition is not the image's"
+    if [ -n "$WIFI_SSID" ]; then
+        verify_wifi
+    else
+        cmp -s /pi5/network-config "$fw/network-config" || die "network-config on the boot partition is not the image's"
+    fi
     cmp -s /pi5/statusbar-eth0.nm.conf "$ROOT_MNT/etc/NetworkManager/conf.d/50-statusbar-eth0.conf" || die "NetworkManager has no eth0 link-local fallback"
     cmp -s /pi5/statusbar-wait-online.conf "$ROOT_MNT/etc/systemd/system/NetworkManager-wait-online.service.d/50-statusbar.conf" || die "NetworkManager-wait-online would fail on a network without DHCP"
     cmp -s /pi5/statusbar.issue "$ROOT_MNT/etc/issue.d/statusbar.issue" || die "the console login screen does not name the card"
@@ -348,10 +411,41 @@ verify_node() {
         grep -qx "model_id = \"$MAC_MODEL_ID\"" "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML does not set the Mac-compatible model ID"
         grep -qx '\[entity\]' "$ROOT_MNT$BRIDGE_TOML" || die "$BRIDGE_TOML has no [entity] table"
     fi
+    if [ "$TEMPLATE" = 1 ]; then verify_template; fi
     if [ -n "$NODE_USER" ]; then
         grep -q "^  - name: $NODE_USER\$" "$fw/user-data" || die "user-data does not make $NODE_USER"
         [ "$(in_root systemctl is-enabled ssh.service)" = enabled ] || die "ssh.service is not enabled"
     fi
+}
+
+# A template holds nobody's login, key, host key or network.
+verify_template() {
+    local fw="$ROOT_MNT/boot/firmware"
+    cmp -s /pi5/template-user-data "$fw/user-data" || die "user-data on the boot partition is not the template's"
+    [ "$(in_root systemctl is-enabled ssh.service)" = enabled ] || die "ssh.service is not enabled"
+    ! ls "$ROOT_MNT"/etc/ssh/ssh_host_*_key > /dev/null 2>&1 || die "an SSH host key is in the image"
+    [ -z "$(find "$ROOT_MNT/home" "$ROOT_MNT/root" -name authorized_keys)" ] || die "an authorized SSH key is in the image"
+    [ -z "$(in_root awk -F: '$2 !~ /^[!*]/ { print $1 }' /etc/shadow)" ] || die "an account in the image has a password"
+}
+
+# network-config still reads as the image's with the one network added, and
+# netplan takes it. It is tried without the country, which would have netplan
+# unblock the radio of the computer that builds the image.
+verify_wifi() {
+    local fw="$ROOT_MNT/boot/firmware" try
+    in_root python3 -c '
+import os, sys, yaml
+wlan0 = yaml.safe_load(open("/boot/firmware/network-config", encoding="utf-8"))["network"]["wifis"]["wlan0"]
+names = [os.fsencode(name) for name in wlan0["access-points"]]
+sys.exit(names != [os.fsencode(sys.argv[1])] or wlan0["regulatory-domain"] != sys.argv[2])
+' "$WIFI_SSID" "$WIFI_COUNTRY" || die "network-config does not name the Wi-Fi network $WIFI_SSID and the country $WIFI_COUNTRY"
+    head -c "$(stat -c %s /pi5/network-config)" "$fw/network-config" | cmp -s - /pi5/network-config || die "network-config lost its eth0 part"
+    try=$(in_root mktemp -d)
+    in_root install -D -m 0600 /boot/firmware/network-config "$try/etc/netplan/50-cloud-init.yaml"
+    sed -i '/^ *regulatory-domain:/d' "$ROOT_MNT$try/etc/netplan/50-cloud-init.yaml"
+    in_root netplan generate --root-dir "$try" || die "netplan refuses network-config"
+    ls "$ROOT_MNT$try"/run/NetworkManager/system-connections/netplan-wlan0-*.nmconnection > /dev/null 2>&1 || die "netplan makes no Wi-Fi connection"
+    rm -rf "${ROOT_MNT:?}$try"
 }
 
 # The boot partition's kernel, initrd, device trees and overlays are the
@@ -388,8 +482,14 @@ write_manifest() {
         echo "entity: $ENTITY (statusbar-avb-node.service; change with statusbar-avb-entity set <kind>)"
         echo "hostname: $HOSTNAME_PREFIX-<low 3 bytes of eth0's MAC, decimal> at first boot; the entity name follows it"
         echo "network: eth0 DHCPv4 with IPv4 link-local fallback, DHCPv6/SLAAC, IPv6 link-local; mDNS (avahi)"
-        if [ "$WEB_UI" = 1 ]; then echo "web ui: statusbar-widget-bridge on eth0, http port 80"; else echo "web ui: none"; fi
+        if [ -n "$WIFI_SSID" ]; then
+            echo "wifi: joins $WIFI_SSID, country $WIFI_COUNTRY; its key is on the boot partition, so keep this image private"
+        else
+            echo "wifi: off until network-config on the boot partition names a country and a network"
+        fi
+        if [ "$WEB_UI" = 1 ]; then echo "web ui: statusbar-widget-bridge, ATDECC on eth0, http port 80 on every interface"; else echo "web ui: none"; fi
         if [ "$MAC_MODEL" = 1 ]; then echo "model: the bridge's Mac-compatible model ($MAC_BLOB, model ID $MAC_MODEL_ID)"; fi
+        if [ "$TEMPLATE" = 1 ]; then echo "template: user-data and network-config on the boot partition are to be filled in; SSH on, keys only"; fi
         echo "user: ${NODE_USER:-none}${NODE_USER:+ (SSH on${NODE_SSH_KEY:+, key}${NODE_PASSWORD:+, password})}"
     } > "$WORK/manifest.txt"
 }
@@ -419,7 +519,11 @@ unmount_image() {
 
 compress() {
     log "compressing $OUTPUT_NAME.img.xz"
-    xz -T0 -6 -c "$IMG" > "/out/$OUTPUT_NAME.img.xz.partial"
+    # With a network's key in it, the image is its owner's alone to read.
+    (
+        [ -z "$WIFI_SSID" ] || umask 077
+        xz -T0 -6 -c "$IMG" > "/out/$OUTPUT_NAME.img.xz.partial"
+    )
     mv "/out/$OUTPUT_NAME.img.xz.partial" "/out/$OUTPUT_NAME.img.xz"
     cp "$WORK/manifest.txt" "/out/$OUTPUT_NAME.manifest.txt"
     (cd /out && sha256sum "$OUTPUT_NAME.img.xz" > "$OUTPUT_NAME.img.xz.sha256")

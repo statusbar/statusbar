@@ -42,8 +42,9 @@ computer; IPv6 comes by router advertisement or DHCPv6, beside its link-local
 address. avahi publishes `<hostname>.local`, the web control surface
 (`_http._tcp`) and, on an image with a user, SSH (`_ssh._tcp`). The netplan
 configuration is `network-config` on the boot partition, which cloud-init
-applies at first boot; edit it there before then to change it (Wi-Fi goes
-under `wifis:`). The link-local fallback and the endless DHCP wait are
+applies at first boot; edit it there before then to change it. Wi-Fi is off
+until that file or `--wifi-ssid` names a network ([With Wi-Fi](#with-wi-fi)).
+The link-local fallback and the endless DHCP wait are
 NetworkManager defaults for eth0 in
 `/etc/NetworkManager/conf.d/50-statusbar-eth0.conf`: NetworkManager saves
 the connection back to netplan, which cannot say "fallback", so a netplan
@@ -60,9 +61,12 @@ services and the web control surface do not wait for it.
 The web control surface, `statusbar-widget-bridge.service`, is an ATDECC
 controller on eth0 with a browser front end on port 80, at
 `http://<hostname>.local/`: every entity it discovers, with its controls,
-selectors, matrices and gPTP state. It answers on IPv4 and IPv6, link-local
-addresses included, so a computer on a cable straight to the card reaches it
-with no DHCP server.
+selectors, matrices and gPTP state. Its ATDECC messages go out on eth0 alone;
+its pages answer on every interface, so with Wi-Fi on, a browser on the Wi-Fi
+network uses them while the AVB network stays on the cable. It answers on
+IPv4 and IPv6, link-local addresses included, so a computer on a cable
+straight to the card reaches it with no DHCP server. It asks for no login:
+anyone who can reach port 80 can change the controls.
 
 On a running card, `statusbar-avb-entity list` shows the kinds installed and
 `sudo statusbar-avb-entity set <kind>` switches to another one. Editing
@@ -81,6 +85,9 @@ while; later runs rebuild only what changed. The result lands in
     statusbar-pi5-<version>-<UTC time>.img.xz.sha256
     statusbar-pi5-<version>-<UTC time>.manifest.txt
 
+(`-wifi` or `-template` follows the version for an image built with
+`--wifi-ssid` or `--template`.)
+
 The manifest names the base image, the kernel, the version of every package in
 the image, and the commit of every source tree the run built packages from.
 A package taken ready-made (`--debs`, `--skip-build`) carries no commit, so the
@@ -96,6 +103,10 @@ manifest names where it came from instead of a tree that may have moved since.
 | `--user <name>` | a user made at first boot, with sudo; turns SSH on |
 | `--ssh-key <file>` | the user's public key(s) (with `--user`) |
 | `--password <pw>` | the user's password, stored hashed; allows password logins over SSH (with `--user`) |
+| `--wifi-ssid <name>` | join this Wi-Fi network from the first boot |
+| `--wifi-country <CC>` | the two-letter country the radio is used in, such as `US` (needed with `--wifi-ssid`) |
+| `--wifi-password-file <file>` | the network's password, the file's first line; without it the script asks (with `--wifi-ssid`) |
+| `--template` | an image to hand to someone else: no user, key or Wi-Fi network in it, and files on the boot partition to fill in |
 | `--mac-model` | with `--entity am824-aaf-bridge`: the bridge's Mac-compatible model, a static audio map on its AM824 input so a Mac can send it audio (not strictly Milan; the AAF input stays Milan) |
 | `--no-web-ui` | leave out the web control surface |
 | `--grow <size>` | space added to the root filesystem (default `2G`) |
@@ -157,6 +168,53 @@ The user has sudo. For example, the tones entity with a login:
 
     ./scripts/build-pi5-image.sh --entity audio-tones-aaf --user admin --ssh-key ~/.ssh/id_ed25519.pub
 
+### With Wi-Fi
+
+    ./scripts/build-pi5-image.sh --entity audio-tones-aaf --user admin --ssh-key ~/.ssh/id_ed25519.pub \
+        --wifi-ssid 'My Network' --wifi-country US
+
+The script asks for the network's password, or reads the first line of
+`--wifi-password-file <file>`. The card joins the network at its first boot,
+with nothing to edit. Then, from a computer on that network:
+
+- `http://<hostname>.local/` is the web control surface;
+- `ssh admin@<hostname>.local` logs in;
+- `dns-sd -B _http._tcp` (macOS) or `avahi-browse -rt _http._tcp` (Linux)
+  finds the card's name.
+
+gPTP, the AVB streams and every ATDECC message stay on eth0.
+
+Keep such an image private. The boot partition holds the key WPA makes from
+the password and the network's name: the password cannot be read back from it
+directly, but the key joins that network. The image's name has `-wifi` in it
+and only its owner can read the file. Anyone on the Wi-Fi network can use the
+web control surface; `--no-web-ui` leaves it out.
+
+The network must accept WPA2 with a password, which a mixed WPA2 and WPA3
+network does. WPA3 alone, a network with no password, one that hides its name,
+and one with user names (WPA Enterprise) are not covered.
+
+A card written from an image without Wi-Fi can be given it by hand, before its
+first boot: `network-config` on its boot partition has the lines to turn on and
+says how. The country (`regulatory-domain:`) is needed: Raspberry Pi OS keeps
+the radio off until one is set, and its netplan sets the one that file names.
+The password itself is then on the card, in that file and in
+`/var/log/cloud-init.log` among others.
+
+### To hand to someone else
+
+    ./scripts/build-pi5-image.sh --entity audio-tones-aaf --template
+
+An image with no user, SSH key or Wi-Fi network in it. The next person writes
+the card, fills in `user-data` (a login, a name) and `network-config` (Wi-Fi) on
+its boot partition, and boots it; the files say how, step by step. SSH is on
+and takes keys only, so nobody can log in over the network until `user-data`
+names a user and a key. With a display and a keyboard, Raspberry Pi OS asks for
+a user name and a password at the first boot when `user-data` names no user.
+
+Never hand on an image built with `--user` or `--wifi-ssid`: the first lets its
+key's owner log in, and the second holds the network's key.
+
 ### With another name
 
 The card calls itself `statusbar-<kind>-<N>` (`statusbar-aaf-bridge-<N>` for
@@ -205,8 +263,12 @@ The two sections below say what the test checks and how else to write a card.
 boots the image's root filesystem in systemd-nspawn, on a scratch copy, and
 checks its first boot: the system comes up with no ordering cycle, cloud-init
 finishes, eth0 takes IPv4 and IPv6 link-local addresses, the web control
-surface answers over both from the far end of the link, and avahi runs. It
-prints PASS or FAIL for each and exits 1 if any failed. Reading the image's
+surface answers over both from the far end of the link, avahi runs, no account
+has a password that nobody chose, every user of `user-data` is there, and a
+Wi-Fi network that `network-config` names is there with Wi-Fi enabled. A
+container has no radio, so joining the network is first tried on the card
+itself. `USER_DATA=<file>` and `NETWORK_CONFIG=<file>` boot the image with
+those files in place of its own, to try what someone fills in. It prints PASS or FAIL for each and exits 1 if any failed. Reading the image's
 files catches less: an ordering cycle that drops cloud-init, or a
 NetworkManager setting lost at first boot, shows only in a real boot.
 
@@ -225,9 +287,9 @@ where it runs podman through sudo as the image script does.
 
 With Raspberry Pi Imager: choose "Use custom" and pick the `.img.xz`. Imager
 offers no settings (user, Wi-Fi) for a custom image, so an image meant to be
-logged into is built with `--user` and `--ssh-key` (or `--password`): the user
-goes into cloud-init's `user-data` on the boot partition and is made at first
-boot. Without them the image holds no user, password or key, and SSH is off.
+logged into is built with `--user` and `--ssh-key` (or `--password`), and one
+that joins a Wi-Fi network with `--wifi-ssid`: the user goes into cloud-init's
+`user-data` on the boot partition and is made at first boot. Without them the image holds no user, password or key, and SSH is off.
 `user-data` and `network-config` on the boot partition can also be edited by
 hand before the first boot.
 

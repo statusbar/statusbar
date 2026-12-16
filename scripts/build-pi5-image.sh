@@ -25,6 +25,17 @@
 #   --ssh-key <file>    public key(s) the user logs in with (with --user)
 #   --password <pw>     the user's password, stored hashed; password logins over
 #                       SSH are allowed only when one is given (with --user)
+#   --wifi-ssid <name>  join this Wi-Fi network from the first boot. AVB and the
+#                       web control surface's ATDECC side stay on eth0; its
+#                       pages and SSH answer over Wi-Fi too
+#   --wifi-country <CC> the two-letter country the radio is used in, such as US
+#                       (with --wifi-ssid, which needs it)
+#   --wifi-password-file <file>  the network's password, the file's first line
+#                       (with --wifi-ssid); without it the script asks. The
+#                       image holds the key made from it: keep it private
+#   --template          an image to hand to someone else: no user, key or Wi-Fi
+#                       network in it, SSH on (keys only), and files on the boot
+#                       partition to fill in before the first boot
 #   --mac-model         with --entity am824-aaf-bridge: select the bridge's
 #                       Mac-compatible model (a static audio map on the AM824
 #                       input, so a Mac can send it audio; not strictly Milan)
@@ -57,6 +68,11 @@ HOSTNAME_PREFIX=""
 NODE_USER=""
 NODE_PASSWORD=""
 NODE_SSH_KEY_FILE=""
+WIFI_SSID=""
+WIFI_COUNTRY=""
+WIFI_PASSWORD_FILE=""
+WIFI_PASSWORD=""
+TEMPLATE=0
 WEB_UI=1
 MAC_MODEL=0
 OUTPUT="$ROOT/image-output"
@@ -79,6 +95,10 @@ while [ $# -gt 0 ]; do
         --user) NODE_USER="${2:?--user needs a name}"; shift 2 ;;
         --ssh-key) NODE_SSH_KEY_FILE="${2:?--ssh-key needs a file}"; shift 2 ;;
         --password) NODE_PASSWORD="${2:?--password needs a password}"; shift 2 ;;
+        --wifi-ssid) WIFI_SSID="${2:?--wifi-ssid needs a network name}"; shift 2 ;;
+        --wifi-country) WIFI_COUNTRY="${2:?--wifi-country needs a country code}"; shift 2 ;;
+        --wifi-password-file) WIFI_PASSWORD_FILE="${2:?--wifi-password-file needs a file}"; shift 2 ;;
+        --template) TEMPLATE=1; shift ;;
         --no-web-ui) WEB_UI=0; shift ;;
         --mac-model) MAC_MODEL=1; shift ;;
         --grow) GROW="${2:?--grow needs a size}"; shift 2 ;;
@@ -99,6 +119,7 @@ fi
 printf '%s' "$HOSTNAME_PREFIX" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$' ||
     die "--hostname-prefix $HOSTNAME_PREFIX: lower-case letters, digits and hyphens, 1-54 characters"
 [ "$MAC_MODEL" = 0 ] || [ "$ENTITY" = am824-aaf-bridge ] || die "--mac-model goes with --entity am824-aaf-bridge"
+[ "$TEMPLATE" = 0 ] || [ -z "$NODE_USER$WIFI_SSID" ] || die "--template holds nobody's login or network: leave out --user and --wifi-ssid"
 NODE_SSH_KEY=""
 if [ -n "$NODE_USER" ]; then
     printf '%s' "$NODE_USER" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || die "--user $NODE_USER is not a valid user name"
@@ -110,6 +131,33 @@ if [ -n "$NODE_USER" ]; then
     [ -n "$NODE_SSH_KEY" ] || [ -n "$NODE_PASSWORD" ] || die "--user needs --ssh-key or --password to log in with"
 elif [ -n "$NODE_SSH_KEY_FILE" ] || [ -n "$NODE_PASSWORD" ]; then
     die "--ssh-key and --password go with --user"
+fi
+
+# The Wi-Fi password: the first line of --wifi-password-file, or typed here. It
+# is never an option's value, which a process list and a shell history show.
+read_wifi_password() {
+    if [ -n "$WIFI_PASSWORD_FILE" ]; then
+        [ -r "$WIFI_PASSWORD_FILE" ] || die "--wifi-password-file $WIFI_PASSWORD_FILE cannot be read"
+        IFS= read -r WIFI_PASSWORD < "$WIFI_PASSWORD_FILE" || true  # a last line with no newline is still read
+        WIFI_PASSWORD="${WIFI_PASSWORD%$'\r'}"
+    else
+        [ -t 0 ] || die "--wifi-ssid needs --wifi-password-file when there is no terminal to ask on"
+        printf 'Password of the Wi-Fi network %s: ' "$WIFI_SSID" >&2
+        IFS= read -rs WIFI_PASSWORD || true
+        printf '\n' >&2
+    fi
+    # WPA's own rule: 8 to 63 printable ASCII characters, or the key as 64 hex digits.
+    printf '%s' "$WIFI_PASSWORD" | LC_ALL=C grep -Eq '^([ -~]{8,63}|[0-9A-Fa-f]{64})$' ||
+        die "the Wi-Fi password must be 8 to 63 printable ASCII characters, or 64 hex digits"
+}
+
+if [ -n "$WIFI_SSID" ]; then
+    [ "$(printf '%s' "$WIFI_SSID" | wc -c | tr -d ' ')" -le 32 ] || die "--wifi-ssid is longer than 32 bytes"
+    [ "$(printf '%s' "$WIFI_SSID" | LC_ALL=C tr -d '\000-\037\177')" = "$WIFI_SSID" ] || die "--wifi-ssid has a control character in it"
+    printf '%s' "$WIFI_COUNTRY" | LC_ALL=C grep -Eq '^[A-Z]{2}$' || die "--wifi-ssid needs --wifi-country, two capital letters such as US"
+    read_wifi_password
+elif [ -n "$WIFI_COUNTRY" ] || [ -n "$WIFI_PASSWORD_FILE" ]; then
+    die "--wifi-country and --wifi-password-file go with --wifi-ssid"
 fi
 
 # shellcheck source=pi5-image/root-podman.sh
@@ -266,14 +314,21 @@ cmdline_additions() {
 }
 
 assemble() {
-    local kver suite out_name
+    local kver suite kind out_name
     kver=$(basename "$(ls "$STAGE"/linux-image-*.deb)" | sed -E 's/^linux-image-(.+)_[^_]+_[^_]+\.deb$/\1/')
     suite=$(basename "$(ls "$STAGE"/statusbar-avb_*.deb)" | sed -E 's/^statusbar-avb_([^-]+)-.*/\1/')
-    out_name="statusbar-pi5-$suite-$(date -u +%Y%m%d%H%M)"
+    # An image that holds a network's key says so in its name, as does one to hand on.
+    case "$TEMPLATE$WIFI_SSID" in
+        0) kind="" ;;
+        1) kind="-template" ;;
+        *) kind="-wifi" ;;
+    esac
+    out_name="statusbar-pi5-$suite$kind-$(date -u +%Y%m%d%H%M)"
     log "tools container"
     root_podman build -q -t "$TOOLS_IMAGE" "$HERE" > /dev/null
-    log "assembling $out_name (kernel $kver, base $BASE_NAME, entity $ENTITY, hostname $HOSTNAME_PREFIX-<N>, user ${NODE_USER:-none})"
-    root_podman run --rm --privileged \
+    log "assembling $out_name (kernel $kver, base $BASE_NAME, entity $ENTITY, hostname $HOSTNAME_PREFIX-<N>, user ${NODE_USER:-none}, Wi-Fi ${WIFI_SSID:-off})"
+    # The Wi-Fi password goes in on stdin: not in the process list, not on disk.
+    printf '%s' "$WIFI_PASSWORD" | root_podman run --rm -i --privileged \
         -v "$HERE:/pi5:ro" \
         -v "$CACHE:/base:ro" \
         -v "$STAGE:/stage:ro" \
@@ -289,6 +344,9 @@ assemble() {
         -e NODE_USER="$NODE_USER" \
         -e NODE_PASSWORD="$NODE_PASSWORD" \
         -e NODE_SSH_KEY="$NODE_SSH_KEY" \
+        -e TEMPLATE="$TEMPLATE" \
+        -e WIFI_SSID="$WIFI_SSID" \
+        -e WIFI_COUNTRY="$WIFI_COUNTRY" \
         -e CMDLINE_ADD="$(cmdline_additions)" \
         "$TOOLS_IMAGE" bash /pi5/customize.sh
     root_podman_gives "$OUTPUT/$out_name".*

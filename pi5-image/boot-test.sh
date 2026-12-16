@@ -9,6 +9,9 @@
 #
 # Usage: pi5-image/boot-test.sh <image.img.xz | image.img>
 #
+# USER_DATA=<file> and NETWORK_CONFIG=<file> take the place of those files on
+# the boot partition of the scratch copy, as someone editing the card would.
+#
 # The image's root filesystem boots on a scratch copy, so the image file is
 # never changed. eth0 is one end of a veth pair with no DHCP server on it, as
 # on a cable straight to a computer. gptp and the AVB node are masked, since
@@ -20,6 +23,11 @@
 #   - eth0 takes IPv4 and IPv6 link-local addresses;
 #   - the web control surface answers HTTP 200 over both, from the far end of
 #     the link, when the image has it;
+#   - where network-config names a Wi-Fi network, NetworkManager has it and its
+#     key, Wi-Fi is enabled, and the country is on the kernel command line (a
+#     container has no radio to join with);
+#   - no account can be logged into with a password nobody chose, and every
+#     user that user-data names is there, with its SSH keys;
 #   - avahi runs.
 # It prints PASS or FAIL for each and exits 1 if any failed.
 #
@@ -41,8 +49,11 @@ die() {
 
 # These fail in any container: no EEPROM, no swap file loop, no real disk to
 # grow, networkd is not the network manager on the image, and chrony cannot
-# set the clock without CAP_SYS_TIME, so chrony-wait times out.
-EXPECTED_FAILED="chrony-wait.service rpi-eeprom-update.service rpi-setup-loop@var-swap.service systemd-growfs-root.service systemd-networkd-wait-online.service"
+# set the clock without CAP_SYS_TIME, so chrony-wait times out. userconfig asks
+# for a user name on the display, where user-data names none; with no display it
+# restarts again and again, and each time systemd tries the swap file's units
+# again, until rpi-resize-swap-file reaches its start limit.
+EXPECTED_FAILED="chrony-wait.service rpi-eeprom-update.service rpi-resize-swap-file.service rpi-setup-loop@var-swap.service systemd-growfs-root.service systemd-networkd-wait-online.service userconfig.service"
 
 # ---- inside the privileged container ----------------------------------------
 
@@ -101,6 +112,9 @@ inside() {
     mount "$rloop" "$root"
     mount "$bloop" "$root/boot/firmware"
 
+    [ ! -f /edit/user-data ] || cp /edit/user-data "$root/boot/firmware/user-data"
+    [ ! -f /edit/network-config ] || cp /edit/network-config "$root/boot/firmware/network-config"
+
     # No disk to check and mount: fstab names only /proc.
     printf 'proc /proc proc defaults 0 0\n' > /tmp/boot-test-fstab
     if [ -z "${NOMASK:-}" ]; then
@@ -149,6 +163,7 @@ inside() {
                 pass "system degraded only by units that cannot run in a container:" $failed
             else
                 fail "system degraded; failed units:$unexpected"
+                for u in $unexpected; do X journalctl -b --no-pager -u "$u" 2> /dev/null | tail -5; done
             fi
             ;;
         *) fail "system state '${state:-none}' after 5 minutes" ;;
@@ -195,6 +210,38 @@ inside() {
     else
         echo "SKIP  web UI (the image was built with --no-web-ui)"
     fi
+
+    if grep -q '^  wifis:' "$root/boot/firmware/network-config"; then
+        local wifi key=""
+        wifi=$(X nmcli -t -f UUID,TYPE connection show 2> /dev/null | sed -n 's/:802-11-wireless$//p' | head -1 || true)
+        [ -z "$wifi" ] || key=$(X nmcli -s -g 802-11-wireless-security.psk connection show "$wifi" 2> /dev/null || true)
+        if [ "${#key}" -ge 8 ] && [ "$(X nmcli radio wifi 2> /dev/null || true)" = enabled ] &&
+            grep -q ' cfg80211\.ieee80211_regdom=[A-Z][A-Z]' "$root/boot/firmware/cmdline.txt"; then
+            pass "Wi-Fi enabled, $(grep -o 'ieee80211_regdom=[A-Z]*' "$root/boot/firmware/cmdline.txt"), network $(X nmcli -e no -g 802-11-wireless.ssid connection show "$wifi")"
+        else
+            fail "Wi-Fi: connection '${wifi:-none}', key of ${#key} characters, radio $(X nmcli radio wifi 2> /dev/null || echo unknown), $(grep -o 'ieee80211_regdom=[A-Z]*' "$root/boot/firmware/cmdline.txt" || echo no country)"
+        fi
+    else
+        pass "no Wi-Fi network named; Wi-Fi $(X nmcli radio wifi 2> /dev/null || echo unknown)"
+    fi
+
+    local user users open keys
+    users=$(sed -n 's/^  - name: *//p' "$root/boot/firmware/user-data")
+    open=$(X awk -F: '$2 !~ /^[!*]/ { print $1 }' /etc/shadow | tr '\n' ' ')
+    if [ -z "$open" ] || grep -q '^    passwd:' "$root/boot/firmware/user-data"; then
+        pass "accounts with a password: ${open:-none}"
+    else
+        fail "accounts with a password that user-data does not give: $open"
+    fi
+    for user in $users; do
+        keys=$(X sh -c "cat ~$user/.ssh/authorized_keys" 2> /dev/null | grep -c '^[a-z]' || true)
+        if X id "$user" > /dev/null 2>&1 && X su "$user" -c 'sudo -n true' 2> /dev/null; then
+            pass "user $user with sudo, $keys SSH key(s)"
+        else
+            fail "user $user is not there, or has no sudo"
+        fi
+    done
+    echo "----  ssh $(X systemctl is-active ssh 2> /dev/null || true)"
 
     if [ "$(X systemctl is-active avahi-daemon 2> /dev/null || true)" = active ]; then
         pass "avahi running"
@@ -243,4 +290,9 @@ exec_args=(run --rm --privileged --cgroupns=host
     -v "$HERE:/pi5:ro"
     -v "$IMAGE_DIR:/in:ro")
 [ -z "${NOMASK:-}" ] || exec_args+=(-e NOMASK=1)
+for edit in "${USER_DATA:+user-data=$USER_DATA}" "${NETWORK_CONFIG:+network-config=$NETWORK_CONFIG}"; do
+    [ -n "$edit" ] || continue
+    [ -f "${edit#*=}" ] || die "no file ${edit#*=}"
+    exec_args+=(-v "$(cd "$(dirname "${edit#*=}")" && pwd)/$(basename "${edit#*=}"):/edit/${edit%%=*}:ro")
+done
 root_podman "${exec_args[@]}" "$TOOLS_IMAGE" bash /pi5/boot-test.sh --inside "/in/$IMAGE_NAME"

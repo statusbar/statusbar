@@ -1,0 +1,63 @@
+#cloud-config
+## ^ Leave the first line exactly as it is.
+##
+## SETTING UP THIS CARD
+##
+##   1. Wi-Fi: edit the file network-config, beside this one.
+##   2. A login: edit this file.
+##   3. Eject the card, put it in the Raspberry Pi 5 and switch it on. The first
+##      boot takes a few minutes.
+##
+## Both files are read once, at the first boot. Edit them on the card before
+## then, in a plain text editor, with spaces and not tabs. If something was
+## wrong, the simple way is to write the card again.
+##
+##   ## starts an explanation: leave these lines alone.
+##   #  starts a setting that is off: take the one # away to turn it on, and
+##      leave the spaces after it as they are.
+##
+## Both files can also stay as they are: the card then runs on Ethernet alone,
+## with its web page and no login over the network.
+
+## A LOGIN over SSH, with a key and no password:
+##
+##   1. Take the # away from the start of the eight lines below.
+##   2. Put a user name in place of YOUR-NAME: small letters, digits and
+##      hyphens, starting with a letter.
+##   3. Put your public key in place of the text between the quotes in the last
+##      line. It is the one line in ~/.ssh/id_ed25519.pub on your computer (or
+##      id_rsa.pub). With no such file, run ssh-keygen -t ed25519 to make one.
+##      Never use the file without .pub: that is the private key.
+#users:
+#  - name: YOUR-NAME
+#    groups: [adm, dialout, sudo, audio, video, plugdev, netdev]
+#    shell: /bin/bash
+#    sudo: "ALL=(ALL) NOPASSWD:ALL"
+#    lock_passwd: true
+#    ssh_authorized_keys:
+#      - "ssh-ed25519 AAAA... you@your-computer"
+
+## A NAME for the card, if you want to choose it. Without one it names itself
+## statusbar-<what it runs>-<a number from its Ethernet address>. Put your own in
+## place of my-avb-node: small letters, digits and hyphens.
+#hostname: my-avb-node
+
+## The TIME ZONE, for its log files. Put your own in place of Europe/London, by
+## its name in the tz database, such as America/Los_Angeles or Asia/Tokyo.
+#timezone: Europe/London
+
+## SSH takes keys, never passwords. Leave this as it is.
+ssh_pwauth: false
+
+## ONCE IT IS RUNNING
+##
+##   Find its name, from a computer on the same network:
+##     macOS    dns-sd -B _http._tcp
+##     Linux    avahi-browse -rt _http._tcp
+##
+##   Open its web page:   http://THE-CARDS-NAME.local/
+##   Log in:              ssh YOUR-NAME@THE-CARDS-NAME.local
+##
+##   The web page answers on Wi-Fi and Ethernet; the AVB network is Ethernet
+##   alone. It asks for no login: anyone on the same network can use its
+##   controls.
