@@ -1,0 +1,44 @@
+
+WHAT THIS CARD DOES
+
+It takes 16 channels of 48 kHz audio from MOTU AVB devices, which send AM824,
+and sends them on as AAF to Milan devices:
+
+  AM824 Input 1 (channels 1 to 8)    goes out on   AAF Output 1
+  AM824 Input 2 (channels 9 to 16)   goes out on   AAF Output 2
+
+It also sends its clock as a CRF stream, for the Milan devices to follow.
+
+CONNECTING IT
+
+Everything goes on one AVB network: the MOTU, the Milan devices and the
+Raspberry Pi's Ethernet port, through AVB switches. Wi-Fi is only for the web
+page, and carries no audio.
+
+  1. On the MOTU, in its own control page: set the sample rate to 48 kHz and
+     the clock source to Internal, and turn on the two AVB output streams to
+     use, with eight channels each. In its routing, send the computer's
+     channels to those streams. A MOTU that takes its clock from an AVB
+     stream sends nothing until that stream arrives.
+
+  2. Open the card's web page (see user-data for its address) and go to the
+     stream connections. With "audio" chosen, connect:
+        the MOTU's first stream    to the bridge's AM824 Input 1
+        the MOTU's second stream   to the bridge's AM824 Input 2
+        the bridge's AAF Output 1 and 2   to the Milan device's inputs
+
+  3. Choose "clock" there and connect the bridge's CRF Output to the Milan
+     device's CRF input. Leave the bridge's own CRF Input unconnected.
+
+  4. Further down the page, every device has a "Clock source". Set the Milan
+     device's to its CRF input. The bridge's is AM824 Input 1 and can stay so.
+
+GOOD TO KNOW
+
+  - The bridge needs the stream its clock source names. To use AM824 Input 2
+    alone, set the bridge's clock source to AM824 Input 2.
+  - Two MOTUs, one on each input, must run from one clock. The bridge does not
+    resample: on separate clocks, the audio on Input 2 clicks now and then.
+  - Do not tick the bridge in the Mac's Audio MIDI Setup. The Mac then connects
+    all of the bridge's inputs to itself, in place of the MOTU.
+  - For 48 kHz only.

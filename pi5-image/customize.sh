@@ -258,6 +258,10 @@ add_template() {
     log "template: user-data and README.txt to fill in, SSH on"
     install -m 0644 /pi5/template-user-data "$ROOT_MNT/boot/firmware/user-data"
     install -m 0644 /pi5/template-README.txt "$ROOT_MNT/boot/firmware/README.txt"
+    # How to use this entity, where there is something to say.
+    if [ -f "/pi5/template-notes/$ENTITY.txt" ]; then
+        cat "/pi5/template-notes/$ENTITY.txt" >> "$ROOT_MNT/boot/firmware/README.txt"
+    fi
     turn_ssh_on
 }
 

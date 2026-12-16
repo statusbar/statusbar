@@ -29,7 +29,7 @@ further setup.
 The card names itself at first boot: a card still called `raspberrypi` becomes
 `<prefix>-<N>`, N being the low three bytes of eth0's MAC address as a decimal
 number (`88:a2:9e:82:83:00` gives `statusbar-aaf-bridge-8553216`). The prefix
-follows the entity kind (`statusbar-aaf-bridge` for `am824-aaf-bridge`) or
+follows the entity kind (`statusbar-aaf-bridge` for both bridges) or
 `--hostname-prefix`. The AVB entity takes the hostname as its entity name. A
 hostname set through cloud-init is kept. To find a card's name: any AVB
 controller lists it (it is the entity name), a Bonjour browser shows it, a
@@ -212,13 +212,17 @@ and takes keys only, so nobody can log in over the network until `user-data`
 names a user and a key. With a display and a keyboard, Raspberry Pi OS asks for
 a user name and a password at the first boot when `user-data` names no user.
 
+`README.txt` beside those two files ends with how to use the entity, when
+`pi5-image/template-notes/<kind>.txt` exists. `am824-to-aaf-48k`, the 48 kHz
+bridge from AM824 to AAF, has one.
+
 Never hand on an image built with `--user` or `--wifi-ssid`: the first lets its
 key's owner log in, and the second holds the network's key.
 
 ### With another name
 
 The card calls itself `statusbar-<kind>-<N>` (`statusbar-aaf-bridge-<N>` for
-the bridge, `statusbar-<N>` with no entity), N from its MAC address.
+either bridge, `statusbar-<N>` with no entity), N from its MAC address.
 `--hostname-prefix` gives another prefix:
 
     ./scripts/build-pi5-image.sh --entity audio-tones-aaf --hostname-prefix studio-tones

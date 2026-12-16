@@ -17,7 +17,7 @@
 #   --hostname-prefix <p>  the card names itself <p>-<N> at first boot, N the
 #                       low three bytes of eth0's MAC as a decimal number; the
 #                       AVB entity takes the hostname as its name (default
-#                       statusbar-aaf-bridge for am824-aaf-bridge,
+#                       statusbar-aaf-bridge for the two bridges,
 #                       statusbar-<kind> for another kind, statusbar for none)
 #   --user <name>       a user made at first boot (cloud-init user-data), with
 #                       sudo; SSH is turned on. Raspberry Pi Imager offers no
@@ -110,7 +110,7 @@ done
 
 if [ -z "$HOSTNAME_PREFIX" ]; then
     case "$ENTITY" in
-        am824-aaf-bridge) HOSTNAME_PREFIX="statusbar-aaf-bridge" ;;
+        am824-aaf-bridge|am824-to-aaf-48k) HOSTNAME_PREFIX="statusbar-aaf-bridge" ;;
         none) HOSTNAME_PREFIX="statusbar" ;;
         *) HOSTNAME_PREFIX="statusbar-$ENTITY" ;;
     esac
