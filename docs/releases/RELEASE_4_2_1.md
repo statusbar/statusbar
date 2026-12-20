@@ -183,15 +183,14 @@ The version bump.
 - avb: `AvbEntityHost::entity_state_string()`; the talker's tu calls
   that name an AVB interface; `PortRefusals::tx_commit_would_block` and
   `tx_commit_no_buffer_space`; `StreamPort::untimed_frames_reach()`;
-  `EntityStates`, `entity_states_of()`, `for_each_state_change()` and
-  `MainLoopResult::states`.
+  `EntityStates`, `entity_states_of()`, `for_each_state_change()`,
+  `print_entity_states()` and `MainLoopResult::states`.
 
 **Changed:**
 
 - core: ENOBUFS from a raw socket send is `no_buffer_space`.
 - avb: `state_string()` of the bridge, the tones entity, the audio
   entity and the tone generator is the entity's state.
-  `print_entity_states()` takes an `EntityStates`.
 
 **Marked as old forms, removed in the next major release:**
 
