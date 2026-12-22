@@ -43,7 +43,8 @@ libstdc++ builds too (`./scripts/local-build-gcc.sh`). See
 git clone --recursive https://codeberg.org/statusbar/statusbar.git
 cd statusbar
 
-# Build every library + run the full test suite (into ./build)
+# Build every library + run the full test suite (into ./build): the unit tests,
+# then the functional tests; STATUSBAR_SKIP_FUNCTIONAL_TESTS=1 leaves those out
 ./scripts/local-build.sh
 
 # The same build and tests under a sanitizer, each in its own build dir
@@ -142,8 +143,8 @@ git submodule update --init --recursive
 
 The four C++ libraries (`core`, `crypto`, `audio`, `avb`) build together as a
 single aggregate CMake project, so you can open the umbrella as one project in
-your IDE. The build uses Clang with libc++; the bundled toolchain file picks the
-compiler up automatically.
+your IDE. The build uses Clang with libc++ by default; the bundled toolchain file
+picks the compiler up automatically.
 
 The umbrella's own scripts are in `scripts/`: the builds, the package and
 container builds, the image build, the formatter, the hook installer and the
@@ -270,10 +271,9 @@ sources as plain executables). With it enabled, two aggregate targets
 auto-discover every `*_fuzzer` binary in the build tree:
 
 ```sh
-cmake -G Ninja -B build -S . --toolchain cmake/toolchain-clang.cmake -DENABLE_FUZZING=ON
-cmake --build build
-cmake --build build --target fuzz-smoke   # run each fuzzer once with a seed (quick check)
-cmake --build build --target fuzz-all     # campaign: ~30s per fuzzer, corpus under build/fuzz/
+BUILD_DIR=build-fuzz ./scripts/local-build.sh -DENABLE_FUZZING=ON
+cmake --build build-fuzz --target fuzz-smoke   # run each fuzzer once with a seed (quick check)
+cmake --build build-fuzz --target fuzz-all     # campaign: ~30s per fuzzer, corpus under build-fuzz/fuzz/
 ```
 
 Fuzzers are defined in `core`, `crypto`, `audio` and `avb`. For reproducible,
@@ -291,12 +291,13 @@ setup — just select a preset:
 
 - **`default`** — aggregate build with the pinned clang/libc++ toolchain
   (`RelWithDebInfo`, `compile_commands.json` on). Use this for day-to-day work.
-- **`dev`** — same, plus `-Werror` (the strict CI build).
+- **`dev`** — the same build under another name.
 - **`gcc`**, **`gcc-dev`** — the same two with GCC and libstdc++.
 - **`asan`**, **`ubsan`**, **`tsan`** — the sanitizer builds, each in its own
   directory.
 
-Every preset has a `<name>-functional` test preset for the functional tests.
+Warnings are errors in every preset; `-DENABLE_WARNINGS_AS_ERRORS=OFF` turns that
+off. Every preset has a `<name>-functional` test preset for the functional tests.
 
 IDEs that read `CMakePresets.json` natively: **CLion** (2021.1+),
 **Visual Studio** (2019 16.10+ / 2022), **VS Code** with the CMake Tools
