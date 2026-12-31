@@ -33,7 +33,7 @@ how to test and write one.
 One file per release, for every repository at once, newest first. These are
 the only copies; the submodules link here.
 
-- [4.4.0](releases/RELEASE_4_4_0.md), 2026-12-30
+- [4.4.0](releases/RELEASE_4_4_0.md), 2026-12-31
 - [4.3.0](releases/RELEASE_4_3_0.md), 2026-12-27
 - [4.2.1](releases/RELEASE_4_2_1.md), 2026-12-20
 - [4.2.0](releases/RELEASE_4_2_0.md), 2026-12-19

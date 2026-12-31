@@ -3,7 +3,7 @@
 
 # statusbar 4.4.0
 
-Released 2026-12-30. What the release contains, what a tree built on 4.3.0
+Released 2026-12-31. What the release contains, what a tree built on 4.3.0
 must change, how it was built and tested, and what is not tested.
 
 4.4.0 is about periodic work that comes late, and about finding out why.
