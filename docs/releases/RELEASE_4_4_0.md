@@ -225,6 +225,8 @@ libraries: no error, and all of their unit tests pass (26, 274 and 36).
   `STATUSBAR_REALTIME_TRACE=ftrace`, and only when `enable_tracing` is
   set, which is false by default now. It fires and is reported either
   way (core `e878fe5`).
+- A test or a tool that expects 0, 0 or a cycle time in the `channel`,
+  SID or SYT of an AM824 talker's AVTPDU has to expect 31, 63 and FFFF.
 
 To be ready for 5.0.0, a program calls `net::read_told_time()` where it
 called `sm::Clock::now()`. `sm::Clock` has no `now()` there. Timers
